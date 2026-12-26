@@ -1,7 +1,3 @@
-[build-system]
-requires = ["hatchling>=1.25"]
-build-backend = "hatchling.build"
-
 [project]
 name = "ma2001b-lecciones"
 version = "0.1.0"
@@ -16,5 +12,5 @@ dependencies = [
     "mxopt @ git+https://github.com/julihocc/mxopt.git@v0.1.0",
 ]
 
-[tool.hatch.metadata]
-allow-direct-references = true
+[tool.uv]
+package = false
