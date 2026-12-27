@@ -1,0 +1,261 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{../comun/autoestudio}
+
+\configurarEncabezado{Módulo 03 · Tema 3: Programación lineal y método simplex}
+
+\begin{document}
+
+\tituloModulo
+  {Módulo 03 · Tema 3 (subtemas 3.1 a 3.9 · Partes 1 y 2)}
+  {El método simplex por dentro: bases, pivoteo y casos especiales}
+  {Unidad de formación MA2001B · Puente con álgebra lineal (MA1036) · Tiempo estimado de autoestudio: 4 horas}
+
+\begin{cajapodcast}[Recursos audiovisuales y práctica en Google Colab]
+  \begin{itemize}[leftmargin=14pt,itemsep=2pt,topsep=2pt]
+    \item \textbf{Parte 1 (subtemas \texttt{3.1} a \texttt{3.6}):} \enlaceEpisodio{05} (invitado histórico: \invitadoEpisodio{05}).
+    \item \textbf{Parte 2 (subtemas \texttt{3.7} a \texttt{3.9}):} \enlaceEpisodio{06} (invitado histórico: \invitadoEpisodio{06}).
+    \item \textbf{Atribución:} \nombreSeriePodcast, producido por \atribucionPodcast.
+    \item \textbf{Cuaderno de práctica autónoma:} abra \texttt{practica\_03\_metodo\_\allowbreak simplex.ipynb} en Google Colab para ejecutar el tablero simplex en \texttt{NumPy}, detectar casos especiales y contrastar tres solucionadores.
+  \end{itemize}
+\end{cajapodcast}
+
+\section{Objetivos de aprendizaje}
+
+Al finalizar este módulo, la persona estudiante será capaz de:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item Transformar cualquier problema lineal a forma estándar y distinguir variables básicas y no básicas mediante la partición $A = [B \mid N]$ (\texttt{3.1} a \texttt{3.3}).
+  \item Derivar los costos reducidos, aplicar el criterio de optimalidad y ejecutar iteraciones del tablero simplex usando la prueba de razón mínima (\texttt{3.4} a \texttt{3.6}).
+  \item Diagnosticar algebraicamente soluciones óptimas alternativas y problemas no acotados desde el tablero simplex (\texttt{3.7} y \texttt{3.8}).
+  \item Contrastar la mecánica de pizarra con solucionadores modernos de código abierto (\texttt{3.9}).
+\end{enumerate}
+
+\section{Parte 1 · Mecánica del método simplex (subtemas 3.1 a 3.6)}
+
+En 1947, George Dantzig diseñó el método simplex para resolver problemas lineales sin enumerar todos los vértices del poliedro (cuyo número crece de forma exponencial con la dimensión). La idea central consiste en caminar de un vértice factible a un vértice adyacente que mejore estrictamente la función objetivo hasta certificar optimalidad.
+
+\subsection{Forma estándar y partición en base y no base}
+
+\begin{definicion}[Forma estándar de un problema lineal]
+\label{def:estandar}%
+Un problema lineal está en \emph{forma estándar} si todas sus restricciones (salvo la no negatividad) son igualdades con lado derecho no negativo y todas las variables son no negativas:
+\begin{equation}\label{eq:estandar}
+  \max_{x \in \R^{n}} \; z = c^\top x \qquad \text{sujeto a} \qquad A x = b, \quad x \geq 0, \quad b \geq 0,
+\end{equation}
+donde $A \in \R^{m \times n}$ tiene rango completo por filas ($\operatorname{rango}(A) = m \leq n$).
+\end{definicion}
+
+Cualquier restricción o variable se convierte a forma estándar mediante tres reglas exactas:
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item Una desigualdad $\leq$ añade una \emph{variable de holgura} $s_i \geq 0$: $a_i^\top x + s_i = b_i$.
+  \item Una desigualdad $\geq$ resta una \emph{variable de excedente} $e_i \geq 0$: $a_i^\top x - e_i = b_i$.
+  \item Una variable irrestricta $x_j \in \R$ se reemplaza por $x_j = x_j^+ - x_j^-$ con $x_j^+, x_j^- \geq 0$.
+  \item Si algún $b_i < 0$, se multiplica toda la fila por $-1$ antes de insertar holguras o excedentes.
+\end{itemize}
+
+\begin{definicion}[Solución básica factible]
+\label{def:sbf}%
+Sea $A = [B \mid N]$ una partición de las columnas de $A$ tal que $B \in \R^{m \times m}$ es invertible ($\det(B) \neq 0$) y $N \in \R^{m \times (n-m)}$. Las variables asociadas a $B$ se llaman \emph{básicas} ($x_B$) y las asociadas a $N$, \emph{no básicas} ($x_N$). Al fijar $x_N = 0$ se obtiene la \emph{solución básica}
+\[
+  x_B = B^{-1} b, \qquad x_N = 0.
+\]
+Si además se cumple $x_B = B^{-1} b \geq 0$, se denomina \emph{solución básica factible}. Geométricamente, las soluciones básicas factibles coinciden exactamente con los puntos extremos (vértices) del poliedro $\{x \geq 0 : A x = b\}$ \cite{bertsimas_1997,bazaraa_2009}.
+\end{definicion}
+
+\subsection{Derivación algebraica del tablero simplex y costos reducidos}
+
+Particionando también $c^\top = [c_B^\top \mid c_N^\top]$, el sistema $B x_B + N x_N = b$ implica
+\[
+  x_B = B^{-1} b - B^{-1} N x_N.
+\]
+Sustituyendo esta expresión en la función objetivo $z = c_B^\top x_B + c_N^\top x_N$ se obtiene la forma canónica de la fila objetivo:
+\begin{equation}\label{eq:fila_z}
+  z + \underbrace{\bigl(c_B^\top B^{-1} N - c_N^\top\bigr)}_{\text{fila de costos reducidos}} x_N = c_B^\top B^{-1} b.
+\end{equation}
+En un problema de \textbf{maximización} escrito como en~\eqref{eq:fila_z}, cada entrada $\alpha_j = c_B^\top B^{-1} a_j - c_j$ mide cuánto \emph{empeoraría} $z$ por cada unidad que aumente la variable no básica $x_j$.
+
+\begin{teorema}[Criterio de optimalidad y prueba de razón mínima]
+\label{thm:simplex}%
+Sea $(x_B, x_N) = (B^{-1} b, 0)$ una solución básica factible de~\eqref{eq:estandar}:
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Optimalidad:} si $\alpha_j = c_B^\top B^{-1} a_j - c_j \geq 0$ para toda variable no básica $j$, entonces la solución actual es óptima global.
+  \item \textbf{Variable entrante:} si existe algún $k$ no básico con $\alpha_k < 0$, incrementar $x_k$ desde cero mejora $z$ a tasa $-\alpha_k > 0$. La regla clásica de Dantzig selecciona el índice $k$ con $\alpha_k$ más negativo.
+  \item \textbf{Variable saliente (razón mínima):} sea $u = B^{-1} a_k$ la columna actualizada de $x_k$ y $\bar{b} = B^{-1} b$. Para mantener $x_B = \bar{b} - u x_k \geq 0$, si existe al menos un $u_i > 0$, el mayor aumento factible es
+  \[
+    \theta^* = \min \left\{ \frac{\bar{b}_i}{u_i} : u_i > 0 \right\},
+  \]
+  y sale de la base la variable básica de la fila $r$ que alcanza dicho mínimo.
+\end{enumerate}
+\end{teorema}
+
+\subsection{Traza completa: asignación de capacidad en dos talleres}
+
+\begin{ejemplo}[Tableros simplex para corte y ensamble]
+\label{ej:talleres}%
+Maximizar $z = 30 x_1 + 40 x_2$ sujeto a $2 x_1 + x_2 \leq 80$ (taller de corte), $x_1 + 2 x_2 \leq 100$ (taller de ensamble) y $x_1, x_2 \geq 0$. Al agregar holguras $s_1, s_2 \geq 0$ obtenemos $A = \bigl[\begin{smallmatrix}2 & 1 & 1 & 0\\ 1 & 2 & 0 & 1\end{smallmatrix}\bigr]$ y $b = (80, 100)^\top$.
+\end{ejemplo}
+
+\textbf{Iteración 0.} Base inicial $B = \{s_1, s_2\}$, vértice $(0, 0)$, $z = 0$. El coeficiente más negativo en la fila $z$ es $-40$ (entra $x_2$). Razones: $\min\{80/1,\, 100/2\} = 50$ (sale $s_2$, pivote en fila 2 y columna $x_2$ igual a $2$).
+
+\begin{center}
+{\small
+\begin{tabular}{@{}c r r r r r r@{}}
+\toprule
+\textbf{Base} & $x_1$ & $x_2$ & $s_1$ & $s_2$ & \textbf{LD} & \textbf{Razón} \\
+\midrule
+$s_1$ & $2$ & $1$ & $1$ & $0$ & $80$ & $80/1 = 80$ \\
+$s_2$ & $1$ & $\mathbf{2}$ & $0$ & $1$ & $100$ & $100/2 = 50$ $\leftarrow$ \\
+\midrule
+$z$ & $-30$ & $-40$ & $0$ & $0$ & $0$ & \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\textbf{Iteración 1.} Base $\{s_1, x_2\}$, vértice $(0, 50)$, $z = 2\,000$. El único coeficiente negativo es $-10$ (entra $x_1$). Razones: $\min\{30/(3/2),\, 50/(1/2)\} = \min\{20,\, 100\} = 20$ (sale $s_1$, pivote igual a $3/2$).
+
+\begin{center}
+{\small
+\begin{tabular}{@{}c r r r r r r@{}}
+\toprule
+\textbf{Base} & $x_1$ & $x_2$ & $s_1$ & $s_2$ & \textbf{LD} & \textbf{Razón} \\
+\midrule
+$s_1$ & $\mathbf{3/2}$ & $0$ & $1$ & $-1/2$ & $30$ & $20$ $\leftarrow$ \\
+$x_2$ & $1/2$ & $1$ & $0$ & $1/2$ & $50$ & $100$ \\
+\midrule
+$z$ & $-10$ & $0$ & $0$ & $20$ & $2\,000$ & \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\textbf{Iteración 2 (tablero óptimo).} Base $\{x_1, x_2\}$, vértice $(20, 40)$, $z^* = 2\,200$. Toda la fila $z$ es no negativa ($0, 0, 20/3, 50/3$), certificando optimalidad global.
+
+\begin{center}
+{\small
+\begin{tabular}{@{}c r r r r r@{}}
+\toprule
+\textbf{Base} & $x_1$ & $x_2$ & $s_1$ & $s_2$ & \textbf{LD} \\
+\midrule
+$x_1$ & $1$ & $0$ & $2/3$ & $-1/3$ & $20$ \\
+$x_2$ & $0$ & $1$ & $-1/3$ & $2/3$ & $40$ \\
+\midrule
+$z$ & $0$ & $0$ & $20/3$ & $50/3$ & $2\,200$ \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+Observe además un resultado extraordinario en las columnas de $s_1$ y $s_2$: la submatriz $\bigl[\begin{smallmatrix}2/3 & -1/3\\ -1/3 & 2/3\end{smallmatrix}\bigr]$ es exactamente $B^{-1}$, y los coeficientes $(20/3, 50/3)$ de la fila $z$ son los precios sombra de corte y ensamble. La Figura~\ref{fig:ruta_simplex} muestra la trayectoria recorrida entre vértices adyacentes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figuras/fig_03_ruta_simplex.pdf}
+\caption{Secuencia de vértices visitados por el método simplex en el problema de los dos talleres.}
+\label{fig:ruta_simplex}
+\end{figure}
+
+\section{Parte 2 · Casos especiales y software moderno (subtemas 3.7 a 3.9)}
+
+\subsection{Subtema 3.7: Soluciones óptimas alternativas}
+
+Si en un tablero óptimo existe una variable \textbf{no básica} $x_k$ cuyo coeficiente en la fila objetivo es exactamente cero ($\alpha_k = 0$), introducir $x_k$ en la base (si existe algún $u_i > 0$) conduce a un vértice adyacente distinto con el mismo valor óptimo $z^*$.
+
+Considere el \textbf{Escenario A}: maximizar $z = 40 x_1 + 20 x_2$ con las mismas restricciones de los talleres. Al pivotar hacia $(40, 0)$ (base $\{x_1, s_2\}$), la fila $z$ queda $(0, 0, 20, 0 \mid 1\,600)$: la variable no básica $x_2$ tiene costo reducido cero. Al introducir $x_2$, sale $s_2$ y se llega al segundo vértice óptimo $(20, 40)$ con $z^* = 1\,600$. Toda combinación convexa $\lambda (40, 0) + (1 - \lambda)(20, 40)$ con $\lambda \in [0, 1]$ es óptima.
+
+\subsection{Subtema 3.8: Problemas no acotados}
+
+Si una variable entrante $x_k$ presenta $\alpha_k < 0$ y simultáneamente \textbf{ninguna entrada de su columna es positiva} ($u_i = (B^{-1} a_k)_i \leq 0$ para todo $i$), entonces $x_B = \bar{b} - u x_k \geq 0$ se satisface para todo $x_k \geq 0$. El objetivo crece indefinidamente ($z = \bar{z} - \alpha_k x_k \to +\infty$) y el algoritmo termina declarando problema no acotado.
+
+Considere el \textbf{Escenario B}: maximizar $z = 3 x_1 + 2 x_2$ sujeto a $-x_1 + x_2 \leq 4$, $x_1 - 2 x_2 \leq 2$ y $x_1, x_2 \geq 0$. Tras una iteración (entra $x_1$, sale $s_2$), la columna de $x_2$ tiene entradas $(-1, -2)^\top \leq 0$ con costo reducido $-8 < 0$: el rayo factible $x(t) = (2 + 2t, t)$ ($t \geq 0$) produce $z(t) = 6 + 8t \to +\infty$. La Figura~\ref{fig:casos_s} contrasta ambos escenarios.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figuras/fig_03_casos_especiales.pdf}
+\caption{Diagnóstico geométrico de los dos casos especiales principales del algoritmo simplex.}
+\label{fig:casos_s}
+\end{figure}
+
+\subsection{Subtema 3.9: Degeneración y software moderno}
+
+Una solución básica factible es \emph{degenerada} cuando alguna variable básica vale cero ($\bar{b}_i = 0$); un pivote puede cambiar la base sin mover el vértice ni mejorar $z$. En teoría, una mala elección de pivote podría ciclar indefinidamente, lo cual se evita con la regla de desempate lexicográfica o la regla de Bland (elegir la variable entrante y saliente de menor índice).
+
+En la práctica profesional, solucionadores como \texttt{HiGHS} \cite{huangfu_2018} y \texttt{GLOP} de \texttt{Google OR-Tools} \cite{ortools_2026} implementan variantes matriciales del \emph{simplex revisado} (que factoriza $B$ mediante descomposición $LU$ dispersa en lugar de almacenar todo el tablero) y preprocesamiento numérico, resolviendo modelos de cientos de miles de variables en segundos. En \texttt{SciPy} (\texttt{linprog}), un problema no acotado devuelve \texttt{status = 3}; en \texttt{OR-Tools}, \texttt{pywraplp.Solver.UNBOUNDED}.
+
+\begin{comprobacion}[Verificación en el tablero final de los dos talleres]
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Unidades:} si $x_1, x_2$ están en unidades producidas, los costos reducidos $(20/3, 50/3)$ tienen unidades de beneficio por hora de corte y por hora de ensamble, respectivamente.
+  \item \textbf{Factibilidad y holguras:} $2(20) + 40 = 80$ (corte activo, $s_1 = 0$) y $20 + 2(40) = 100$ (ensamble activo, $s_2 = 0$).
+  \item \textbf{Coherencia dual:} $b^\top y = 80(20/3) + 100(50/3) = (1\,600 + 5\,000)/3 = 2\,200 = z^*$.
+\end{enumerate}
+\end{comprobacion}
+
+\begin{errorfrecuente}[Errores frecuentes en el método simplex]
+\begin{itemize}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Incluir razones con denominador cero o negativo:} solo compiten las filas con $u_i > 0$; dividir entre $u_i \leq 0$ rompe la factibilidad primal.
+  \item \textbf{Confundir variable básica nula con infactibilidad:} si $\bar{b}_i = 0$ existe degeneración, pero el punto sigue siendo factible.
+  \item \textbf{Creer que el solucionador reporta todos los óptimos alternativos:} \texttt{HiGHS} devuelve únicamente un vértice óptimo aunque exista toda una arista óptima.
+\end{itemize}
+\end{errorfrecuente}
+
+\section{Ejercicios graduados de autoestudio}
+
+\textbf{Nivel 1 · Comprensión y rigor}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt]
+  \item \textbf{Conversión a forma estándar.} Escriba en forma estándar el problema $\min \; 4 x_1 - 2 x_2$ sujeto a $x_1 + 3 x_2 \leq 12$, $2 x_1 - x_2 \geq 4$, con $x_1 \geq 0$ y $x_2 \in \R$ (sin restricción de signo).
+  \item \textbf{Lectura directa de $B^{-1}$.} En el tablero óptimo del Ejemplo~\ref{ej:talleres}, verifique mediante multiplicación matricial que $B^{-1} b = (20, 40)^\top$ y que $c_B^\top B^{-1} = (20/3, 50/3)$.
+\end{enumerate}
+
+\textbf{Nivel 2 · Traza algebraica}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Cambio de objetivo en los talleres.} En el Ejemplo~\ref{ej:talleres}, cambie el beneficio a $c = (50, 10)$. Realice las iteraciones del método simplex desde $(0, 0)$ y determine el nuevo óptimo.
+  \item \textbf{Certificado de optimalidad en el Escenario A.} Verifique algebraicamente el tablero correspondiente al vértice $(40, 0)$ y explique por qué la fila $z$ revela la existencia de óptimos alternativos.
+\end{enumerate}
+
+\textbf{Nivel 3 · Cómputo e interpretación (verificar en Colab)}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Nueva restricción de demanda.} Agregue la restricción $x_1 + x_2 \leq 55$ al Ejemplo~\ref{ej:talleres} y halle el nuevo óptimo $(x_1^*, x_2^*)$ y $z^*$.
+  \item \textbf{Acotar un modelo no acotado.} En el Escenario B (Subtema 3.8), agregue la restricción $x_1 + x_2 \leq 12$ y determine el nuevo óptimo.
+  \item \textbf{Ruptura de empate.} En el Escenario A, modifique el objetivo a $z = 40 x_1 + 21 x_2$. Sin correr el software, prediga qué extremo de la arista $(40, 0)$--$(20, 40)$ gana y verifique en Colab.
+\end{enumerate}
+
+\newpage
+\section*{Soluciones comentadas}
+\addcontentsline{toc}{section}{Soluciones comentadas}
+
+\begin{enumerate}[leftmargin=18pt,itemsep=6pt]
+  \item \textbf{Conversión a forma estándar.} Reemplazando $x_2 = x_2^+ - x_2^-$ ($x_2^+, x_2^- \geq 0$), añadiendo holgura $s_1 \geq 0$ y restando excedente $e_2 \geq 0$, y pasando minimización a maximización:
+  \[
+    \max \; (-z) = -4 x_1 + 2 x_2^+ - 2 x_2^-
+    \quad \text{sujeto a} \quad
+    x_1 + 3 x_2^+ - 3 x_2^- + s_1 = 12, \;\;
+    2 x_1 - x_2^+ + x_2^- - e_2 = 4,
+  \]
+  con $x_1, x_2^+, x_2^-, s_1, e_2 \geq 0$.
+
+  \item \textbf{Verificación matricial de $B^{-1}$.} Con $B^{-1} = \frac{1}{3}\bigl[\begin{smallmatrix}2 & -1\\ -1 & 2\end{smallmatrix}\bigr]$ y $b = (80, 100)^\top$:
+  $B^{-1} b = \frac{1}{3}(160 - 100, -80 + 200)^\top = (20, 40)^\top$. Además, con $c_B^\top = (30, 40)$:
+  $c_B^\top B^{-1} = \frac{1}{3}(60 - 40, -30 + 80) = (20/3, 50/3)$, coincidiendo con los costos reducidos de $s_1$ y $s_2$.
+
+  \item \textbf{Cambio de objetivo a $c = (50, 10)$.} En la Iteración 0, el coeficiente más negativo es $-50$ (entra $x_1$). Razones: $\min\{80/2, 100/1\} = 40$ (sale $s_1$). Tras pivotar se obtiene la base $\{x_1, s_2\}$ con $(40, 0)$, $z^* = 2\,000$ y fila $z$: $(0, 15, 25, 0 \mid 2\,000)$. Como todos los coeficientes son no negativos, el óptimo se alcanza en una sola iteración.
+
+  \item \textbf{Tablero del Escenario A en $(40, 0)$.} Dividiendo la primera fila entre $2$ y eliminando $x_1$ de las demás filas se obtiene $x_1 + \frac{1}{2} x_2 + \frac{1}{2} s_1 = 40$, $\frac{3}{2} x_2 - \frac{1}{2} s_1 + s_2 = 60$, y fila $z$: $(0, 0, 20, 0 \mid 1\,600)$. Al ser $x_2$ no básica con $\alpha_{x_2} = 0$ y tener una entrada positiva ($3/2$) en su columna, pivotar $x_2$ por $s_2$ conserva $z^* = 1\,600$ y produce $(20, 40)$.
+
+  \item \textbf{Restricción adicional $x_1 + x_2 \leq 55$.} El punto previo $(20, 40)$ suma $60 > 55$, por lo que queda cortado. El nuevo óptimo se ubica en la intersección de $x_1 + 2 x_2 = 100$ con $x_1 + x_2 = 55$: $(x_1^*, x_2^*) = (10, 45)$ con $z^* = 30(10) + 40(45) = 2\,100$.
+
+  \item \textbf{Acotamiento del Escenario B con $x_1 + x_2 \leq 12$.} Intersecando $x_1 + x_2 = 12$ con $x_1 - 2 x_2 = 2$ resulta $3 x_2 = 10 \Rightarrow x_2^* = 10/3$ y $x_1^* = 26/3$, con valor óptimo $z^* = 3(26/3) + 2(10/3) = 98/3 \approx 32.6667$.
+
+  \item \textbf{Ruptura de empate con $z = 40 x_1 + 21 x_2$.} Incrementar el peso de $x_2$ favorece al vértice con mayor $x_2$, esto es, $(20, 40)$, donde $z^* = 40(20) + 21(40) = 1\,640$ (frente a $1\,600$ en $(40, 0)$).
+\end{enumerate}
+
+\section*{Lista de verificación de dominio}
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item[$\square$] Convierto restricciones $\leq$, $\geq$, $=$ y variables irrestrictas a forma estándar sin errores.
+  \item[$\square$] Trazo un tablero simplex completo e identifico $B^{-1}$ y los precios sombra en el óptimo.
+  \item[$\square$] Reconozco óptimos alternativos y no acotación tanto en el tablero como en \texttt{SciPy} y \texttt{OR-Tools}.
+  \item[$\square$] Ejecuté \texttt{practica\_03\_metodo\_simplex.ipynb} en Google Colab y aprobé los tres ejercicios con \texttt{assert}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{../comun/referencias}
+
+\end{document}

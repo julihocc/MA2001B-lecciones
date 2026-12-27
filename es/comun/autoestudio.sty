@@ -1,0 +1,232 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{autoestudio}[2026/12/27 Estilo unificado de notas de autoestudio MA2001B]
+
+% Codificación e idioma (español de México con punto decimal)
+\RequirePackage[utf8]{inputenc}
+\RequirePackage[T1]{fontenc}
+\RequirePackage[spanish,mexico,es-noquoting]{babel}
+\decimalpoint
+
+% Tipografía, geometría y espaciado
+\RequirePackage{lmodern}
+\RequirePackage[margin=1.95cm,headheight=22pt]{geometry}
+\RequirePackage{microtype}
+\RequirePackage{enumitem}
+
+% Matemáticas formales
+\RequirePackage{amsmath}
+\RequirePackage{amssymb}
+\RequirePackage{amsthm}
+\RequirePackage{mathtools}
+
+% Tablas, figuras y flotantes
+\RequirePackage{graphicx}
+\RequirePackage{booktabs}
+\RequirePackage{tabularx}
+\RequirePackage{float}
+\RequirePackage{array}
+\RequirePackage{caption}
+
+% Color, encabezados y enlaces
+\RequirePackage{xcolor}
+\RequirePackage{fancyhdr}
+\RequirePackage{listings}
+\RequirePackage[most]{tcolorbox}
+\tcbuselibrary{breakable,skins}
+\RequirePackage{hyperref}
+
+% Paleta institucional limpia para lectura e impresión
+\definecolor{tecblue}{HTML}{005A9C}
+\definecolor{tecbluebg}{HTML}{F0F6FB}
+\definecolor{slatetext}{HTML}{2B3A42}
+\definecolor{rulegray}{HTML}{CBD5E1}
+\definecolor{softbg}{HTML}{F8FAFC}
+\definecolor{accentamber}{HTML}{D97706}
+\definecolor{amberbg}{HTML}{FFFBEB}
+\definecolor{accentteal}{HTML}{0F766E}
+\definecolor{tealbg}{HTML}{F0FDFA}
+\definecolor{accentred}{HTML}{B91C1C}
+\definecolor{redbg}{HTML}{FEF2F2}
+\definecolor{codebg}{HTML}{F4F6F8}
+\definecolor{codecomment}{HTML}{5C6B73}
+\definecolor{codekeyword}{HTML}{005A9C}
+\definecolor{codestring}{HTML}{0F766E}
+
+\hypersetup{
+  colorlinks=true,
+  urlcolor=tecblue,
+  linkcolor=tecblue,
+  citecolor=tecblue
+}
+
+% Registro centralizado de episodios del pódcast
+\input{../comun/episodios_podcast.tex}
+
+% Espaciado y estilo de párrafos
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4.5pt}
+\renewcommand{\arraystretch}{1.16}
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+
+% Encabezados neutros (Capa 1); personalizables desde la guía de Capa 2
+\newcommand{\maEncabezadoDerecho}{Material de autoestudio}
+\newcommand{\configurarEncabezado}[1]{\renewcommand{\maEncabezadoDerecho}{#1}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\footnotesize\color{slatetext}\textbf{MA2001B} · Optimización determinista}
+\fancyhead[R]{\footnotesize\color{slatetext}\maEncabezadoDerecho}
+\fancyfoot[C]{\footnotesize\color{slatetext}\thepage}
+
+% Estilo de títulos de sección
+\newcommand{\tituloModulo}[3]{%
+  \thispagestyle{plain}%
+  \begin{tcolorbox}[
+    enhanced,
+    colback=tecbluebg,
+    colframe=tecblue,
+    boxrule=0.8pt,
+    leftrule=4pt,
+    arc=2pt,
+    left=14pt,
+    right=14pt,
+    top=12pt,
+    bottom=12pt
+  ]
+    {\footnotesize\bfseries\color{tecblue}\MakeUppercase{#1}}\par\vspace{4pt}
+    {\Large\bfseries\color{slatetext}#2}\par\vspace{5pt}
+    {\small\color{slatetext}#3}
+  \end{tcolorbox}
+  \vspace{4pt}
+}
+
+% Entornos académicos formales (numerados y quebrables para evitar huecos de página)
+\newtcolorbox[auto counter, number within=section]{definicion}[1][]{
+  enhanced, breakable,
+  colback=softbg, colframe=tecblue,
+  boxrule=0.5pt, leftrule=3pt, arc=1.5pt,
+  fonttitle=\bfseries\small, coltitle=tecblue,
+  colbacktitle=tecbluebg,
+  title={Definición~\thetcbcounter\ifstrempty{#1}{}{ · #1}},
+  before upper={\protected@edef\@currentlabel{\thetcbcounter}},
+  top=5.5pt, bottom=5.5pt, left=10pt, right=10pt
+}
+
+\newtcolorbox[auto counter, number within=section]{teorema}[1][]{
+  enhanced, breakable,
+  colback=tecbluebg, colframe=tecblue,
+  boxrule=0.7pt, leftrule=3.5pt, arc=1.5pt,
+  fonttitle=\bfseries\small, coltitle=white,
+  colbacktitle=tecblue,
+  title={Teorema~\thetcbcounter\ifstrempty{#1}{}{ · #1}},
+  before upper={\protected@edef\@currentlabel{\thetcbcounter}},
+  top=5.5pt, bottom=5.5pt, left=10pt, right=10pt
+}
+
+\newtcolorbox[auto counter, number within=section]{proposicion}[1][]{
+  enhanced, breakable,
+  colback=softbg, colframe=slatetext,
+  boxrule=0.5pt, leftrule=3pt, arc=1.5pt,
+  fonttitle=\bfseries\small, coltitle=white,
+  colbacktitle=slatetext,
+  title={Proposición~\thetcbcounter\ifstrempty{#1}{}{ · #1}},
+  before upper={\protected@edef\@currentlabel{\thetcbcounter}},
+  top=5.5pt, bottom=5.5pt, left=10pt, right=10pt
+}
+
+\newtcolorbox{observacion}[1][]{
+  enhanced, breakable,
+  colback=softbg, colframe=rulegray,
+  boxrule=0.6pt, leftrule=2.5pt, arc=1.5pt,
+  fonttitle=\bfseries\small, coltitle=slatetext,
+  colbacktitle=codebg,
+  title={Observación\ifstrempty{#1}{}{ · #1}},
+  top=5.5pt, bottom=5.5pt, left=10pt, right=10pt
+}
+
+\newtcolorbox[auto counter, number within=section]{ejemplo}[1][]{
+  enhanced, breakable,
+  colback=white, colframe=rulegray,
+  boxrule=0.6pt, leftrule=3pt, arc=1.5pt,
+  fonttitle=\bfseries\small, coltitle=slatetext,
+  colbacktitle=softbg,
+  title={Ejemplo~\thetcbcounter\ifstrempty{#1}{}{ · #1}},
+  before upper={\protected@edef\@currentlabel{\thetcbcounter}},
+  top=5.5pt, bottom=5.5pt, left=10pt, right=10pt
+}
+
+\newtcolorbox{comprobacion}[1][Tres comprobaciones obligatorias]{
+  enhanced, breakable,
+  colback=tealbg, colframe=accentteal,
+  boxrule=0.6pt, leftrule=3.5pt, arc=1.5pt,
+  fonttitle=\bfseries\small, coltitle=white,
+  colbacktitle=accentteal,
+  title={#1},
+  top=6pt, bottom=6pt, left=10pt, right=10pt
+}
+
+\newtcolorbox{errorfrecuente}[1][Errores frecuentes]{
+  enhanced, breakable,
+  colback=redbg, colframe=accentred,
+  boxrule=0.6pt, leftrule=3.5pt, arc=1.5pt,
+  fonttitle=\bfseries\small, coltitle=white,
+  colbacktitle=accentred,
+  title={#1},
+  top=6pt, bottom=6pt, left=10pt, right=10pt
+}
+
+\newtcolorbox{cajapodcast}[1][Recurso audiovisual y práctica en Python]{
+  enhanced, breakable,
+  colback=amberbg, colframe=accentamber,
+  boxrule=0.6pt, leftrule=3.5pt, arc=1.5pt,
+  fonttitle=\bfseries\small, coltitle=slatetext,
+  colbacktitle=amberbg,
+  title={#1},
+  top=6pt, bottom=6pt, left=10pt, right=10pt
+}
+
+% Contrato mínimo compartido de notación matemática
+\newcommand{\bloqueNotacion}[5]{%
+  \begin{description}[leftmargin=0pt,labelindent=0pt,itemsep=3pt,topsep=4pt]
+    \item[\textbf{Conjuntos e índices:}] #1
+    \item[\textbf{Parámetros:}] #2
+    \item[\textbf{Variables de decisión:}] #3
+    \item[\textbf{Función objetivo:}] #4
+    \item[\textbf{Restricciones:}] #5
+  \end{description}
+}
+
+% Bloques de código Python con soporte UTF-8 para español
+\lstdefinestyle{pythoncodigo}{
+  language=Python,
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize\color{slatetext},
+  keywordstyle=\bfseries\color{codekeyword},
+  commentstyle=\itshape\color{codecomment},
+  stringstyle=\color{codestring},
+  frame=single,
+  rulecolor=\color{rulegray},
+  framesep=5pt,
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible,
+  keepspaces=true,
+  tabsize=4,
+  literate=
+    {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+    {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+    {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {Ü}{{\"U}}1
+    {¿}{{?`}}1 {¡}{{!`}}1 {–}{{--}}1 {—}{{---}}1
+    {≤}{{$\leq$}}1 {≥}{{$\geq$}}1 {→}{{$\rightarrow$}}1
+}
+\lstset{style=pythoncodigo}
+
+% Operadores matemáticos tipográficos (evitar siglas ambiguas como productos)
+\DeclareMathOperator{\conv}{conv}
+\DeclareMathOperator{\ext}{ext}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\PL}{\mathrm{PL}}
+\newcommand{\PEM}{\mathrm{PEM}}

@@ -1,0 +1,254 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{../comun/autoestudio}
+
+\configurarEncabezado{Módulo 06 · Tema 6: Dualidad y simplex dual}
+
+\begin{document}
+
+\tituloModulo
+  {Módulo 06 · Tema 6 (subtemas 6.1 a 6.5)}
+  {Dualidad, holgura complementaria y el algoritmo simplex dual}
+  {Unidad de formación MA2001B · Puente con álgebra lineal (MA1036) · Tiempo estimado de autoestudio: 3.5 horas}
+
+\begin{cajapodcast}[Recurso audiovisual y práctica en Google Colab]
+  \begin{itemize}[leftmargin=14pt,itemsep=2pt,topsep=2pt]
+    \item \textbf{Episodio complementario:} \enlaceEpisodio{09} (invitado histórico: \invitadoEpisodio{09}), de \nombreSeriePodcast, producido por \atribucionPodcast.
+    \item \textbf{Cuaderno de práctica autónoma:} abra \texttt{practica\_06\_dualidad\_y\_\allowbreak simplex\_dual.ipynb} en Google Colab para verificar dualidad fuerte, holgura complementaria y ejecutar el simplex dual en \texttt{NumPy}.
+  \end{itemize}
+\end{cajapodcast}
+
+\section{Objetivos de aprendizaje}
+
+Al finalizar este módulo, la persona estudiante será capaz de:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item Construir el problema dual de cualquier programa lineal general e interpretar económicamente sus variables (\texttt{6.1} y \texttt{6.2}).
+  \item Demostrar y aplicar los teoremas de dualidad débil y fuerte (\texttt{6.3}).
+  \item Verificar optimalidad mediante las condiciones de holgura complementaria sin repetir el método simplex (\texttt{6.4}).
+  \item Ejecutar el algoritmo simplex dual para reoptimizar ante cortes nuevos o cambios negativos en el lado derecho (\texttt{6.5}).
+\end{enumerate}
+
+\section{Subtemas 6.1 y 6.2: Definición e interpretación económica del dual}
+
+John von Neumann concibió la dualidad como un principio de simetría fundamental: detrás de todo problema de asignación de recursos (\emph{primal}) existe un problema de valoración implícita de esos recursos (\emph{dual}) que acota exactamente su valor óptimo.
+
+\begin{definicion}[Par primal-dual simétrico]
+\label{def:dual}%
+Dado el problema \emph{primal} (con $A \in \R^{m \times n}$, $b \in \R^m$, $c \in \R^n$)
+\[
+  \text{(P)} \qquad \max_{x \in \R^n} \; z_P = c^\top x \qquad \text{sujeto a} \qquad A x \leq b, \quad x \geq 0,
+\]
+su \emph{problema dual} asociado en la variable $y \in \R^m$ es
+\[
+  \text{(D)} \qquad \min_{y \in \R^m} \; w_D = b^\top y \qquad \text{sujeto a} \qquad A^\top y \geq c, \quad y \geq 0.
+\]
+\end{definicion}
+
+La Tabla~\ref{tab:reglas_dual} resume las reglas generales de correspondencia cuando el primal mezcla restricciones $\leq$, $\geq$, $=$ y variables con distintos dominios \cite{bertsimas_1997,winston_2003}.
+
+\begin{table}[H]
+\centering
+\caption{Correspondencia completa entre restricciones y variables del par primal-dual (primal de maximización).}
+\label{tab:reglas_dual}
+{\small
+\begin{tabular}{@{}l c l@{}}
+\toprule
+\textbf{Primal ($\max$)} & $\longleftrightarrow$ & \textbf{Dual ($\min$)} \\
+\midrule
+Restricción $i$ de tipo $\leq$ & $\longleftrightarrow$ & Variable dual $y_i \geq 0$ \\
+Restricción $i$ de tipo $\geq$ & $\longleftrightarrow$ & Variable dual $y_i \leq 0$ \\
+Restricción $i$ de igualdad ($=$) & $\longleftrightarrow$ & Variable dual $y_i \in \R$ (irrestricta) \\
+Variable primal $x_j \geq 0$ & $\longleftrightarrow$ & Restricción dual $j$ de tipo $\geq$ \\
+Variable primal $x_j \leq 0$ & $\longleftrightarrow$ & Restricción dual $j$ de tipo $\leq$ \\
+Variable primal $x_j \in \R$ (irrestricta) & $\longleftrightarrow$ & Restricción dual $j$ de igualdad ($=$) \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\textbf{Interpretación económica:} si una cooperativa logística dispone de $100$ horas de camión y $80$ horas de almacén para operar rutas con ganancia $(5, 4)$ dólares ($\max 5 x_1 + 4 x_2$ sujeto a $2 x_1 + x_2 \leq 100$ y $x_1 + 2 x_2 \leq 80$), un comprador externo que desee rentar toda la flota y el almacén ofrece tarifas $y_1, y_2 \geq 0$ buscando minimizar su pago total $100 y_1 + 80 y_2$. Para persuadir a la cooperativa, la valoración de los recursos usados por cada ruta debe cubrir al menos su ganancia: $2 y_1 + y_2 \geq 5$ y $y_1 + 2 y_2 \geq 4$.
+
+\section{Subtemas 6.3 y 6.4: Teoremas de dualidad y holgura complementaria}
+
+\begin{teorema}[Dualidad débil]
+\label{thm:dualidad_debil}%
+Para cualquier solución factible $x$ de (P) y cualquier solución factible $y$ de (D) se cumple
+\[
+  c^\top x \leq b^\top y.
+\]
+\end{teorema}
+\begin{proof}
+Dado que $x \geq 0$ y $A^\top y \geq c$, multiplicar componente a componente preserva la desigualdad: $c^\top x \leq (A^\top y)^\top x = y^\top (A x)$. Por otra parte, como $y \geq 0$ y $A x \leq b$, se cumple $y^\top (A x) \leq y^\top b = b^\top y$. Encadenando ambas desigualdades resulta $c^\top x \leq b^\top y$.
+\end{proof}
+
+Del Teorema~\ref{thm:dualidad_debil} se desprenden dos corolarios inmediatos: (i) si (P) es no acotado ($z_P \to +\infty$), entonces (D) debe ser \emph{infactible}; y (ii) si existen $x^*$ factible en (P) e $y^*$ factible en (D) con $c^\top x^* = b^\top y^*$, entonces ambos son \textbf{óptimos globales}.
+
+\begin{teorema}[Dualidad fuerte]
+\label{thm:dualidad_fuerte}%
+Si el problema primal (P) posee una solución óptima finita $x^*$, entonces su dual (D) también posee una solución óptima finita $y^*$ y ambos valores coinciden exactamente: $c^\top x^* = b^\top y^*$.
+\end{teorema}
+
+\begin{teorema}[Holgura complementaria]
+\label{thm:holgura_comp}%
+Sean $x^*$ factible para (P) e $y^*$ factible para (D). Entonces $x^*$ e $y^*$ son óptimos globales de sus respectivos problemas si y solo si se cumplen simultáneamente:
+\begin{align*}
+  y_i^* \bigl(b_i - a_i^\top x^*\bigr) &= 0 \qquad \forall i \in \{1, \dots, m\}, \\
+  x_j^* \bigl(a_{\cdot j}^\top y^* - c_j\bigr) &= 0 \qquad \forall j \in \{1, \dots, n\}.
+\end{align*}
+\end{teorema}
+\begin{proof}
+En la cadena del Teorema~\ref{thm:dualidad_debil}, $b^\top y^* - c^\top x^* = (y^*)^\top (b - A x^*) + (A^\top y^* - c)^\top x^*$. Ambos sumandos son productos internos de vectores no negativos, por lo que su suma vale cero (dualidad fuerte) si y solo si cada término individual $y_i^*(b_i - a_i^\top x^*)$ y $x_j^*(a_{\cdot j}^\top y^* - c_j)$ es exactamente cero.
+\end{proof}
+
+En la cooperativa logística, $(x_1^*, x_2^*) = (40, 20)$ da $z_P^* = 280$ y $(y_1^*, y_2^*) = (2, 1)$ da $w_D^* = 280$, con holguras primales $(0, 0)$ y excedentes duales $(0, 0)$: la optimalidad queda certificada al instante.
+
+\section{Subtema 6.5: El algoritmo simplex dual}
+
+El simplex primal mantiene \emph{factibilidad primal} ($\bar{b} \geq 0$) y busca optimalidad dual ($\alpha_j \geq 0$). El \textbf{simplex dual} invierte la estrategia: arranca con una base que ya es \emph{dualmente factible} (toda la fila $z$ es no negativa en maximización) pero \emph{primalmente infactible} (algún $\bar{b}_r < 0$), y pivotea hasta recuperar $\bar{b} \geq 0$ preservando siempre la optimalidad dual. Resulta ideal cuando se añade una nueva restricción que corta el óptimo actual.
+
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item \textbf{Parada:} si $\bar{b}_i \geq 0$ para toda fila $i$, la solución actual es óptima global.
+  \item \textbf{Variable saliente:} elegir la fila $r$ con el lado derecho más negativo ($\bar{b}_r < 0$).
+  \item \textbf{Variable entrante (razón mínima dual):} buscar entre las columnas con entrada negativa $\bar{a}_{rj} < 0$. Si todas son $\geq 0$, el primal es \emph{infactible}. De lo contrario, elegir $k$ que minimice
+  \[
+    \min \left\{ \left| \frac{\alpha_j}{\bar{a}_{rj}} \right| : \bar{a}_{rj} < 0 \right\}.
+  \]
+  \item \textbf{Pivoteo:} normalizar la fila $r$ con el pivote $\bar{a}_{rk} < 0$ y eliminar la columna $k$ en las demás filas.
+\end{enumerate}
+
+\subsection{Traza completa: corte nuevo $x_1 + x_2 \leq 45$ en la cooperativa logística}
+
+El óptimo previo $(40, 20)$ suma $60 > 45$. Al expresar la holgura $s_3 = 45 - x_1 - x_2$ en términos de las variables no básicas $(s_1, s_2)$ del tablero óptimo previo, resulta la fila inicial de simplex dual (Iteración 0):
+
+\begin{center}
+{\small
+\begin{tabular}{@{}c r r r r r r@{}}
+\toprule
+\textbf{Base} & $x_1$ & $x_2$ & $s_1$ & $s_2$ & $s_3$ & \textbf{LD} \\
+\midrule
+$x_1$ & $1$ & $0$ & $2/3$ & $-1/3$ & $0$ & $40$ \\
+$x_2$ & $0$ & $1$ & $-1/3$ & $2/3$ & $0$ & $20$ \\
+$s_3$ & $0$ & $0$ & $-1/3$ & $\mathbf{-1/3}$ & $1$ & $-15$ $\leftarrow$ \\
+\midrule
+$z$ & $0$ & $0$ & $2$ & $1$ & $0$ & $280$ \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+Sale $s_3$ ($\text{LD} = -15$). Razones duales: $|2 / (-1/3)| = 6$ (columna $s_1$) y $|1 / (-1/3)| = 3$ (columna $s_2$): entra $s_2$.
+
+\textbf{Iteración 1.} Ahora la fila de $x_2$ tiene $\text{LD} = -10 < 0$ (sale $x_2$). La única entrada negativa en esa fila es $-1$ en la columna $s_1$ (entra $s_1$).
+
+\begin{center}
+{\small
+\begin{tabular}{@{}c r r r r r r@{}}
+\toprule
+\textbf{Base} & $x_1$ & $x_2$ & $s_1$ & $s_2$ & $s_3$ & \textbf{LD} \\
+\midrule
+$x_1$ & $1$ & $0$ & $1$ & $0$ & $-1$ & $55$ \\
+$x_2$ & $0$ & $1$ & $\mathbf{-1}$ & $0$ & $2$ & $-10$ $\leftarrow$ \\
+$s_2$ & $0$ & $0$ & $1$ & $1$ & $-3$ & $45$ \\
+\midrule
+$z$ & $0$ & $0$ & $1$ & $0$ & $3$ & $235$ \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\textbf{Iteración 2 (óptimo).} Todas las entradas del lado derecho y de la fila $z$ son no negativas: $(x_1^*, x_2^*) = (45, 0)$, $z^* = 225$, y precios duales $y^* = (0, 0, 5)$. La Figura~\ref{fig:corte_dual} ilustra la reoptimización geométrica.
+
+\begin{center}
+{\small
+\begin{tabular}{@{}c r r r r r r@{}}
+\toprule
+\textbf{Base} & $x_1$ & $x_2$ & $s_1$ & $s_2$ & $s_3$ & \textbf{LD} \\
+\midrule
+$x_1$ & $1$ & $1$ & $0$ & $0$ & $1$ & $45$ \\
+$s_1$ & $0$ & $-1$ & $1$ & $0$ & $-2$ & $10$ \\
+$s_2$ & $0$ & $1$ & $0$ & $1$ & $-1$ & $35$ \\
+\midrule
+$z$ & $0$ & $1$ & $0$ & $0$ & $5$ & $225$ \\
+\bottomrule
+\end{tabular}
+}
+\end{center}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figuras/fig_06_corte_simplex_dual.pdf}
+\caption{Efecto de añadir el corte $x_1 + x_2 \leq 45$ (nuevo óptimo $(45, 0)$) frente al corte intermedio $x_1 + x_2 \leq 50$ (nuevo óptimo $(50, 0)$).}
+\label{fig:corte_dual}
+\end{figure}
+
+\begin{comprobacion}[Certificación primal-dual de la cooperativa logística]
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Unidades:} $y_1, y_2$ están en dólares por hora de camión y almacén; $y_3 = 5$ está en dólares por unidad de corte $x_1 + x_2$.
+  \item \textbf{Holgura complementaria (tras corte $45$):} $s = (10, 35, 0)$ y $y^* = (0, 0, 5)$, así que $y_i^* s_i = 0$ para todo $i$; además $x_2^* = 0$ con excedente dual $1$, y $x_1^* = 45$ con excedente dual $0$.
+  \item \textbf{Dualidad fuerte:} $b^\top y^* = 100(0) + 80(0) + 45(5) = 225 = z^*$.
+\end{enumerate}
+\end{comprobacion}
+
+\begin{errorfrecuente}[Errores frecuentes en dualidad y simplex dual]
+\begin{itemize}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Olvidar invertir el signo del dual en restricciones $\geq$ o igualdades:} use siempre la Tabla~\ref{tab:reglas_dual} antes de resolver.
+  \item \textbf{Elegir una columna positiva en la fila saliente del simplex dual:} únicamente compiten columnas con $\bar{a}_{rj} < 0$; un pivote positivo destruye la optimalidad dual.
+  \item \textbf{Confundir factibilidad dual con optimalidad primal:} mientras exista $\bar{b}_i < 0$, el valor $z$ del tablero es una cota \emph{superior} aún no alcanzable por ninguna solución primal.
+\end{itemize}
+\end{errorfrecuente}
+
+\section{Ejercicios graduados de autoestudio}
+
+\textbf{Nivel 1 · Comprensión y rigor}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt]
+  \item \textbf{Dualidad débil.} En la cooperativa logística original, evalúe $x = (10, 10)$ en el primal e $y = (3, 2)$ en el dual. Verifique factibilidad de ambos y compruebe $z_P(x) \leq w_D(y)$.
+  \item \textbf{Dual de un problema mixto.} Escriba el dual de $\min \; 3 x_1 + 5 x_2$ sujeto a $x_1 + 2 x_2 \geq 8$, $2 x_1 - x_2 = 4$, con $x_1 \geq 0$ y $x_2 \in \R$.
+\end{enumerate}
+
+\textbf{Nivel 2 · Certificados y reoptimización manual}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Certificado por holgura complementaria.} Sin resolver el simplex, verifique usando el Teorema~\ref{thm:holgura_comp} que $x^* = (40, 20)$ e $y^* = (2, 1)$ son óptimos en la cooperativa logística original.
+  \item \textbf{Corte intermedio $x_1 + x_2 \leq 50$.} Reemplace el corte $45$ por $x_1 + x_2 \leq 50$ y ejecute una sola iteración del simplex dual desde $(40, 20)$. Reporte el nuevo óptimo primal y dual.
+\end{enumerate}
+
+\textbf{Nivel 3 · Cómputo e interpretación (verificar en Colab)}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Par primal-dual en \texttt{SciPy} y \texttt{Pyomo}.} Resuelva (P) y (D) de la cooperativa logística de forma independiente y compruebe $|z_P^* - w_D^*| < 10^{-8}$ y que los productos de holgura complementaria se anulen.
+  \item \textbf{Diagnóstico de infactibilidad dual.} Si se modifica el corte de la cooperativa logística a $x_1 + x_2 \leq -5$, trace las iteraciones del simplex dual desde $(40, 20)$ y muestre en qué fila y en qué iteración desaparecen los candidatos negativos (certificado de infactibilidad primal).
+  \item \textbf{Interpretación del corte.} Compare los precios duales de la restricción nueva cuando el límite es $50$ ($y_3 = 3$) frente a $45$ ($y_3 = 5$), y explique por qué endurecer el corte eleva el costo marginal.
+\end{enumerate}
+
+\newpage
+\section*{Soluciones comentadas}
+\addcontentsline{toc}{section}{Soluciones comentadas}
+
+\begin{enumerate}[leftmargin=18pt,itemsep=6pt]
+  \item \textbf{Dualidad débil.} En el primal: $2(10)+10 = 30 \leq 100$, $10+2(10)=30 \leq 80$ (factible) y $z_P = 50+40 = 90$. En el dual: $2(3)+2 = 8 \geq 5$, $3+2(2)=7 \geq 4$ (factible) y $w_D = 300+160 = 460$. Se verifica $90 \leq 460$.
+
+  \item \textbf{Dual de problema mixto.} Como el primal es de minimización, el dual es de maximización con $y_1 \geq 0$ (por restricción $\geq$) e $y_2 \in \R$ (por igualdad):
+  \[
+    \max \; 8 y_1 + 4 y_2 \qquad \text{sujeto a} \qquad y_1 + 2 y_2 \leq 3, \;\; 2 y_1 - y_2 = 5, \;\; y_1 \geq 0, \; y_2 \in \R.
+  \]
+
+  \item \textbf{Certificado por holgura complementaria.} Primal $x^* = (40, 20)$: ambas restricciones se cumplen con igualdad ($100 = 100$, $80 = 80$) y $z_P = 280$. Dual $y^* = (2, 1)$: $2(2)+1 = 5$ y $2+2(1) = 4$ (ambas activas, factible) y $w_D = 280$. Todos los productos de holgura complementaria valen cero, luego ambos son óptimos globales.
+
+  \item \textbf{Corte intermedio $x_1 + x_2 \leq 50$.} La fila de $s_3$ tiene $\text{LD} = 50 - 60 = -10$ y coeficientes $(-1/3, -1/3)$ en $(s_1, s_2)$. Entra $s_2$, sale $s_3$. Tras un único pivote se obtiene $x_1 = 50$, $x_2 = 0$, $s_2 = 30$, fila $z = (0, 0, 1, 0, 3 \mid 250)$. Toda la fila LD es $\geq 0$: óptimo $(50, 0)$, $z^* = 250$, y duales $y^* = (1, 0, 3)$.
+
+  \item \textbf{Verificación computacional.} Se obtiene $x^* = (40, 20)$, $y^* = (2, 1)$, $z_P^* = w_D^* = 280.0000$, con $|z_P^* - w_D^*| = 0$ y holgura complementaria idénticamente nula.
+
+  \item \textbf{Infactibilidad detectada por simplex dual.} Con $s_3 = -5 - x_1 - x_2$, en la Iteración 0 la fila de $s_3$ queda con $\text{LD} = -65$ y coeficientes $(-1/3, -1/3)$ en $(s_1, s_2)$. En la Iteración 1 (entra $s_2$, sale $s_3$), $x_2$ queda con $\text{LD} = -110$ y pivote $-1$ en $s_1$. En la Iteración 2 (entra $s_1$, sale $x_2$), la fila de $x_1$ resulta $x_1 + x_2 + s_3 = -5$ ($\text{LD} = -5 < 0$ con coeficientes $1, 1, 0, 0, 1 \geq 0$): no existe ninguna entrada negativa y el algoritmo certifica infactibilidad primal (dual no acotado).
+
+  \item \textbf{Interpretación del corte.} Con límite $50$, los camiones aún operan al límite ($y_1 = 1 > 0$) y el corte cuesta $y_3 = 3$ dólares por unidad. Al apretar el límite a $45$, los camiones dejan de ser activos ($s_1 = 10, y_1 = 0$) y el corte pasa a absorber todo el valor marginal ($y_3 = 5$), coincidiendo con la ganancia por unidad de $x_1$.
+\end{enumerate}
+
+\section*{Lista de verificación de dominio}
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item[$\square$] Transformo cualquier programa lineal mixto en su problema dual usando la Tabla~\ref{tab:reglas_dual}.
+  \item[$\square$] Puedo demostrar dualidad débil y holgura complementaria en pocas líneas.
+  \item[$\square$] Reoptimizo con simplex dual tras añadir una restricción que corta el óptimo previo.
+  \item[$\square$] Ejecuté \texttt{practica\_06\_dualidad\_y\_simplex\_dual.ipynb} en Google Colab y aprobé los tres ejercicios con \texttt{assert}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{../comun/referencias}
+
+\end{document}

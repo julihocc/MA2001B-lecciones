@@ -1,0 +1,256 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{../comun/autoestudio}
+
+\configurarEncabezado{Módulo 07 · Tema 7: Transporte y asignación}
+
+\begin{document}
+
+\tituloModulo
+  {Módulo 07 · Tema 7 (subtemas 7.1 a 7.7)}
+  {Modelos de transporte, asignación y unimodularidad total}
+  {Unidad de formación MA2001B · Estructuras especiales de programación lineal · Tiempo estimado de autoestudio: 4.5 horas}
+
+\begin{cajapodcast}[Recursos audiovisuales y práctica en Google Colab]
+  \begin{itemize}[leftmargin=14pt,itemsep=2pt,topsep=2pt]
+    \item \textbf{Parte 1 (subtemas 7.1 a 7.5):} \enlaceEpisodio{10} (invitado histórico: \invitadoEpisodio{10}).
+    \item \textbf{Parte 2 (subtemas 7.6 y 7.7):} \enlaceEpisodio{11} (invitado histórico: \invitadoEpisodio{11}).
+    \item \textbf{Serie:} \nombreSeriePodcast, producido por \atribucionPodcast.
+    \item \textbf{Cuaderno de práctica autónoma:} abra \texttt{practica\_07\_modelos\_de\_\allowbreak transporte\_y\_asignacion.ipynb} en Google Colab para implementar la esquina noroeste, Vogel, multiplicadores duales, \texttt{linear\_sum\_assignment} y contrastar \texttt{SciPy}, \texttt{Pyomo} y \texttt{Google OR-Tools}.
+  \end{itemize}
+\end{cajapodcast}
+
+\section{Objetivos de aprendizaje}
+
+Al finalizar este módulo, la persona estudiante será capaz de:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item Formular problemas de transporte balanceados y desbalanceados utilizando orígenes o destinos ficticios (\texttt{7.1} y \texttt{7.2}).
+  \item Construir soluciones básicas factibles iniciales mediante la regla de la esquina noroeste y el método de aproximación de Vogel (\texttt{7.3}).
+  \item Verificar y mejorar una solución básica de transporte mediante multiplicadores duales en el algoritmo simplex de transporte (\texttt{7.4} y \texttt{7.5}).
+  \item Formular el problema de asignación, resolverlo con el método húngaro y justificar la integralidad automática de su relajación lineal mediante unimodularidad total (\texttt{7.6} y \texttt{7.7}).
+\end{enumerate}
+
+\section{Parte 1 · Modelos de transporte (subtemas 7.1 a 7.5)}
+
+Frank Lauren Hitchcock formuló en 1941 el problema clásico de distribución desde $m$ orígenes con ofertas disponibles hacia $n$ destinos con demandas requeridas al menor costo total. Aunque es un caso particular de programación lineal, su estructura bipartita permite algoritmos especializados mucho más rápidos que el simplex general \cite{winston_2003,bazaraa_2009}.
+
+\subsection{Formulación matemática y balance de oferta y demanda}
+
+\bloqueNotacion
+  {$I = \{1, \dots, m\}$ conjunto de orígenes (almacenes); $J = \{1, \dots, n\}$ conjunto de destinos (clínicas).}
+  {$a_i \geq 0$ oferta disponible en el origen $i$ (cajas); $b_j \geq 0$ demanda requerida en el destino $j$ (cajas); $c_{ij} \geq 0$ costo unitario de envío desde $i$ hacia $j$ (dólares por caja).}
+  {$x_{ij} \geq 0$ cantidad de cajas enviadas desde el origen $i$ hacia el destino $j$.}
+  {minimizar $z = \sum_{i \in I} \sum_{j \in J} c_{ij} x_{ij}$ (dólares).}
+  {en un sistema \emph{balanceado} ($\sum_{i \in I} a_i = \sum_{j \in J} b_j$):
+  \[
+    \sum_{j \in J} x_{ij} = a_i \quad \forall i \in I, \qquad
+    \sum_{i \in I} x_{ij} = b_j \quad \forall j \in J, \qquad
+    x_{ij} \geq 0 \quad \forall (i, j) \in I \times J.
+  \]}
+
+\textbf{Redundancia de una ecuación y tamaño de la base:} la suma de las $m$ ecuaciones de oferta coincide idénticamente con la suma de las $n$ ecuaciones de demanda ($\sum_{i, j} x_{ij}$). Por tanto, exactamente una restricción es linealmente dependiente, el rango de la matriz de restricciones es $m + n - 1$ y toda solución básica factible no degenerada tiene exactamente $m + n - 1$ variables básicas (arcos que forman un \emph{árbol generador} sin ciclos en el grafo bipartito).
+
+\textbf{Problemas desbalanceados:} si la oferta total supera a la demanda total ($\sum_i a_i > \sum_j b_j$), se añade un \emph{destino ficticio} $j = n + 1$ con demanda $b_{n+1} = \sum_i a_i - \sum_j b_j$ y costos $c_{i, n+1} = 0$, que absorbe el inventario no enviado. De forma simétrica, si la demanda total supera a la oferta total, se introduce un \emph{origen ficticio} con oferta igual al déficit y costo cero (o una penalización de demanda insatisfecha).
+
+\begin{ejemplo}[Distribución de insumos médicos]
+\label{ej:transporte_base}%
+Tres almacenes regionales con ofertas $a = (30, 40, 30)$ abastecen a cuatro clínicas con demandas $b = (20, 30, 25, 25)$ (balance total de $100$ cajas). La matriz de costos por caja en dólares es
+\[
+  C = \begin{pmatrix}
+    8 & 6 & 10 & 9 \\
+    9 & 12 & 13 & 7 \\
+    14 & 9 & 16 & 5
+  \end{pmatrix}.
+\]
+El número de variables básicas en una base no degenerada es $m + n - 1 = 3 + 4 - 1 = 6$.
+\end{ejemplo}
+
+\subsection{Métodos iniciales: esquina noroeste y aproximación de Vogel}
+
+La \textbf{regla de la esquina noroeste} ignora los costos y asigna el máximo posible en la celda superior izquierda $(i, j)$ disponible, avanzando hacia la derecha cuando se agota la demanda o hacia abajo cuando se agota la oferta. En el Ejemplo~\ref{ej:transporte_base} produce $x_{11} = 20$, $x_{12} = 10$, $x_{22} = 20$, $x_{23} = 20$, $x_{33} = 5$ y $x_{34} = 25$, con costo total
+\[
+  z_{\mathrm{NO}} = 20(8) + 10(6) + 20(12) + 20(13) + 5(16) + 25(5) = 925~\text{dólares}.
+\]
+
+El \textbf{método de aproximación de Vogel} incorpora el costo de oportunidad: en cada paso calcula la \emph{penalización} de cada fila y columna activa como la diferencia entre sus dos costos menores (si queda una sola celda activa, usa ese costo), selecciona la fila o columna con penalización máxima (desempatando por fila si hay empate) y asigna todo lo posible a su celda más barata. La Tabla~\ref{tab:vogel_traza} muestra la traza completa sobre el Ejemplo~\ref{ej:transporte_base}, logrando un costo de $810$ dólares (ahorro de $115$ dólares frente a la esquina noroeste).
+
+\begin{table}[H]
+\centering
+\caption{Traza completa del método de aproximación de Vogel sobre el Ejemplo~\ref{ej:transporte_base}.}
+\label{tab:vogel_traza}
+{\small
+\begin{tabular}{@{}c l l l r@{}}
+\toprule
+\textbf{Paso} & \textbf{Penalización filas} & \textbf{Penalización columnas} & \textbf{Selección y asignación} & \textbf{Costo parcial} \\
+\midrule
+1 & $(2, 2, \mathbf{4})$ & $(1, 3, 3, 2)$ & Fila 3 $\to x_{34} = 25$ (agota C4) & $125$ \\
+2 & $(2, 3, \mathbf{5})$ & $(1, 3, 3, \text{---})$ & Fila 3 $\to x_{32} = 5$ (agota A3) & $45$ \\
+3 & $(2, 3, \text{---})$ & $(1, \mathbf{6}, 3, \text{---})$ & Columna 2 $\to x_{12} = 25$ (agota C2) & $150$ \\
+4 & $(2, \mathbf{4}, \text{---})$ & $(1, \text{---}, 3, \text{---})$ & Fila 2 $\to x_{21} = 20$ (agota C1) & $180$ \\
+5 & $(10, \mathbf{13}, \text{---})$ & $(\text{---}, \text{---}, 3, \text{---})$ & Fila 2 $\to x_{23} = 20$ (agota A2) & $260$ \\
+6 & $(\mathbf{10}, \text{---}, \text{---})$ & $(\text{---}, \text{---}, 10, \text{---})$ & Fila 1 $\to x_{13} = 5$ (cierra sistema) & $50$ \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{El método simplex de transporte y multiplicadores duales}
+
+El problema dual del transporte asigna un multiplicador $u_i \in \R$ a cada ecuación de oferta y un multiplicador $v_j \in \R$ a cada ecuación de demanda, con restricciones $u_i + v_j \leq c_{ij}$ para todo $(i, j)$. Dada una base factible $\mathcal{B}$ de $m + n - 1$ celdas, el \textbf{método de los multiplicadores} (o método $u$-$v$) resuelve el sistema triangular $u_i + v_j = c_{ij}$ para $(i, j) \in \mathcal{B}$ fijando un potencial arbitrario (por ejemplo, $u_1 = 0$) debido a la ecuación redundante.
+
+El costo reducido de cualquier celda no básica $(i, j) \notin \mathcal{B}$ es $\bar{c}_{ij} = c_{ij} - u_i - v_j$. Si $\bar{c}_{ij} \geq 0$ para todas las celdas no básicas, la solución actual es \textbf{óptima global}. Si alguna celda cumple $\bar{c}_{ij} < 0$, entra en la base formando un único ciclo cerrado con celdas básicas; se alternan signos $+ / -$ alrededor del ciclo, se traslada la mayor cantidad $\theta$ que mantenga $x \geq 0$ y sale una celda básica que alcance cero.
+
+En el Ejemplo~\ref{ej:transporte_base}, partiendo de la solución de Vogel $\mathcal{B} = \{(1,2), (1,3), (2,1), (2,3), (3,2), (3,4)\}$ y fijando $u_1 = 0$:
+\[
+  v_2 = 6, \quad v_3 = 10, \quad u_2 = 13 - 10 = 3, \quad v_1 = 9 - 3 = 6, \quad u_3 = 9 - 6 = 3, \quad v_4 = 5 - 3 = 2.
+\]
+Al evaluar $\bar{c}_{ij} = c_{ij} - u_i - v_j$ en las seis celdas no básicas resulta:
+\[
+  \bar{c}_{11} = 2, \quad \bar{c}_{14} = 7, \quad \bar{c}_{22} = 3, \quad \bar{c}_{24} = 2, \quad \bar{c}_{31} = 5, \quad \bar{c}_{33} = 3.
+\]
+Todas son estrictamente positivas, lo que certifica que la asignación de Vogel es la \textbf{única solución óptima global} con $z^* = 810$ dólares. La Figura~\ref{fig:transporte_comp} compara las soluciones y muestra el flujo óptimo en la red bipartita.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{figuras/fig_07_transporte_comparacion.pdf}
+\caption{Comparación de costos entre esquina noroeste, Vogel y óptimo exacto (izquierda) y flujos óptimos en la red bipartita de almacenes y clínicas (derecha).}
+\label{fig:transporte_comp}
+\end{figure}
+
+\section{Parte 2 · Problema de asignación y unimodularidad total (subtemas 7.6 y 7.7)}
+
+El \textbf{problema de asignación} es el caso particular del transporte en el que $m = n$, todas las ofertas valen $a_i = 1$ y todas las demandas valen $b_j = 1$, con variables binarias $x_{ij} \in \{0, 1\}$ que indican si el agente $i$ atiende la tarea $j$ \cite{hillier_2023}.
+
+\subsection{Unimodularidad total: por qué la relajación lineal da soluciones enteras}
+
+En general, eliminar restricciones de integralidad produce soluciones fraccionarias. Sin embargo, las matrices de transporte y asignación poseen una propiedad algebraica excepcional estudiada en el contexto de redes y programación entera por Harold Kuhn y colaboradores.
+
+\begin{definicion}[Matriz totalmente unimodular]
+\label{def:tu}%
+Una matriz $A \in \{-1, 0, 1\}^{p \times q}$ es \emph{totalmente unimodular} si toda submatriz cuadrada $B$ de cualquier orden tiene determinante $\det(B) \in \{-1, 0, 1\}$.
+\end{definicion}
+
+\begin{teorema}[Integralidad automática mediante la regla de Cramer]
+\label{thm:cramer_tu}%
+Si $A$ es totalmente unimodular y el vector del lado derecho $b$ tiene entradas enteras, entonces todo vértice (solución básica factible) del poliedro $\{x \geq 0 : A x = b\}$ posee únicamente coordenadas enteras. En consecuencia, resolver la relajación lineal continua del problema de transporte (con $a_i, b_j \in \Z_{\geq 0}$) o de asignación ($a_i = b_j = 1$) entrega siempre un óptimo entero exacto sin recurrir a ramificación.
+\end{teorema}
+\begin{proof}
+Sea $B$ una matriz base invertible de $A$ y $b$ un vector entero. Por la regla de Cramer, la $k$-ésima coordenada básica satisface $x_{B, k} = \det(B_k) / \det(B)$, donde $B_k$ reemplaza la columna $k$ de $B$ por $b$. Como $A$ es totalmente unimodular y $B$ es invertible, $\det(B) \in \{-1, 1\}$. Además, tanto $B$ como $b$ tienen entradas enteras, por lo que $\det(B_k) \in \Z$. Por consiguiente, $x_{B, k} = \pm \det(B_k) \in \Z$ para todo $k$.
+\end{proof}
+
+\textbf{Por qué la matriz de incidencia de transporte y asignación es totalmente unimodular:} cada columna tiene exactamente dos entradas iguales a $+1$ (una en el bloque de orígenes y otra en el bloque de destinos) y ceros en el resto. Al multiplicar por $-1$ las filas del bloque de destinos, cada columna contiene a lo sumo un $+1$ y un $-1$, propiedad suficiente (demostrable por inducción sobre el orden de cualquier submatriz cuadrada) para garantizar $\det(B) \in \{-1, 0, 1\}$ \cite{bazaraa_2009,wolsey_1998}.
+
+\subsection{El método húngaro (algoritmo de Kuhn--Munkres)}
+
+El método húngaro resuelve el problema de asignación de minimización $n \times n$ en tiempo polinomial $O(n^3)$ aprovechando la invariancia de la asignación óptima cuando se resta una constante a cualquier fila o columna de la matriz de costos $C$ (ya que toda asignación válida toma exactamente un elemento por fila y uno por columna):
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item \textbf{Reducción por filas y columnas:} restar a cada fila su valor mínimo; después, en la matriz resultante, restar a cada columna su valor mínimo. Todos los costos reducidos quedan no negativos.
+  \item \textbf{Cubrimiento mínimo de ceros:} cubrir todos los ceros usando el menor número posible de líneas horizontales y verticales. Si ese número es $n$, existe una asignación óptima de costo reducido cero (y se detiene).
+  \item \textbf{Ajuste dual:} si el número de líneas es menor que $n$, identificar el menor elemento $\delta > 0$ no cubierto, restar $\delta$ a todos los elementos no cubiertos y sumar $\delta$ a los elementos cubiertos por dos líneas; repetir el paso 2.
+\end{enumerate}
+
+\begin{ejemplo}[Cuatro brigadas urbanas y cuatro zonas de atención]
+\label{ej:asignacion_base}%
+La matriz de tiempos de respuesta (minutos) de cuatro brigadas hacia cuatro zonas es
+\[
+  C = \begin{pmatrix}
+    9 & 2 & 7 & 8 \\
+    6 & 4 & 3 & 7 \\
+    5 & 8 & 1 & 8 \\
+    7 & 6 & 9 & 4
+  \end{pmatrix}.
+\]
+Restando mínimos por fila $(2, 3, 1, 4)$ y luego mínimos por columna $(3, 0, 0, 0)$ se obtiene:
+\[
+  \begin{pmatrix}
+    7 & 0 & 5 & 6 \\
+    3 & 1 & 0 & 4 \\
+    4 & 7 & 0 & 7 \\
+    3 & 2 & 5 & 0
+  \end{pmatrix}
+  \;\longrightarrow\;
+  \begin{pmatrix}
+    4 & 0 & 5 & 6 \\
+    0 & 1 & 0 & 4 \\
+    1 & 7 & 0 & 7 \\
+    0 & 2 & 5 & 0
+  \end{pmatrix}.
+\]
+Existen cuatro ceros independientes: $(1,2), (2,1), (3,3), (4,4)$, con tiempo total óptimo $z^* = 2 + 6 + 1 + 4 = 13$ minutos. La Figura~\ref{fig:asignacion_matriz} ilustra la matriz y la asignación encontrada.
+\end{ejemplo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.60\textwidth]{figuras/fig_07_asignacion_matriz.pdf}
+\caption{Matriz de tiempos de respuesta del Ejemplo~\ref{ej:asignacion_base}. Las celdas con borde rojo y asterisco señalan la asignación óptima de costo total igual a $13$ minutos.}
+\label{fig:asignacion_matriz}
+\end{figure}
+
+\begin{comprobacion}[Verificación integral del transporte y la asignación]
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Consistencia dimensional:} en transporte, $x_{ij}$ está en cajas y $c_{ij}$ en dólares por caja, luego $\sum c_{ij} x_{ij}$ está en dólares; en asignación, $x_{ij}$ es adimensional y el objetivo preserva la unidad de $c_{ij}$ (minutos).
+  \item \textbf{Factibilidad y tamaño de base:} en el Ejemplo~\ref{ej:transporte_base}, las sumas por fila dan $(30, 40, 30)$, las sumas por columna dan $(20, 30, 25, 25)$ y hay exactamente $6 = 3 + 4 - 1$ celdas básicas positivas; en asignación, la matriz $X^*$ es una matriz de permutación.
+  \item \textbf{Dualidad y costos reducidos:} en transporte, $u = (0, 3, 3)$ y $v = (6, 6, 10, 2)$ satisfacen $u_i + v_j = c_{ij}$ en la base, $\bar{c}_{ij} > 0$ fuera de ella y $\sum_i a_i u_i + \sum_j b_j v_j = 30(0) + 40(3) + 30(3) + 20(6) + 30(6) + 25(10) + 25(2) = 810 = z^*$.
+\end{enumerate}
+\end{comprobacion}
+
+\begin{errorfrecuente}[Errores frecuentes en transporte y asignación]
+\begin{itemize}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Olvidar balancear antes de aplicar esquina noroeste o Vogel:} omitir el nodo ficticio deja demanda insatisfecha o inventario sin asignar y rompe la factibilidad del sistema.
+  \item \textbf{Declarar variables enteras innecesariamente en asignación o transporte:} aunque es lícito en problemas pequeños, desperdicia tiempo de ramificación; por el Teorema~\ref{thm:cramer_tu}, la relajación continua con \texttt{linprog} o \texttt{GLOP} ya garantiza integralidad exacta \cite{virtanen_2020,bynum_2021,ortools_2026}.
+  \item \textbf{Bloquear una ruta con costo cero:} en minimización, asignar $c_{ij} = 0$ vuelve esa ruta \emph{gratuita} en lugar de prohibida; use una penalización grande (como $999$) o excluya directamente la variable.
+\end{itemize}
+\end{errorfrecuente}
+
+\section{Ejercicios graduados de autoestudio}
+
+\textbf{Nivel 1 · Comprensión y rigor}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt]
+  \item \textbf{Conteo de base y redundancia.} En un problema de transporte con $4$ plantas y $6$ bodegas, ¿cuántas restricciones de igualdad se escriben inicialmente, cuántas son linealmente independientes y cuántas celdas básicas tiene una base no degenerada?
+  \item \textbf{Invariancia del método húngaro.} Demuestre brevemente por qué restar una constante $k_i$ a la fila $i$ de una matriz de costos $n \times n$ no cambia el conjunto de asignaciones óptimas.
+\end{enumerate}
+
+\textbf{Nivel 2 · Cálculo manual y perturbaciones}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Optimidad de los multiplicadores.} Compruebe la igualdad dual $\sum_i a_i u_i + \sum_j b_j v_j = z^*$ para el Ejemplo~\ref{ej:transporte_base} desplazando todos los multiplicadores por una constante ($u_i' = u_i + 5$, $v_j' = v_j - 5$) y explique por qué los costos reducidos no cambian.
+  \item \textbf{Ruta bloqueada en transporte.} En el Ejemplo~\ref{ej:transporte_base}, bloquee el envío del almacén 1 a la clínica 2 ($c_{12} = 999$) y reporte el nuevo costo mínimo y las rutas que absorben las $25$ cajas desplazadas.
+\end{enumerate}
+
+\textbf{Nivel 3 · Cómputo e interpretación (verificar en Colab)}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Transporte desbalanceado.} Reduzca la demanda de la clínica 4 a $20$ cajas en el Ejemplo~\ref{ej:transporte_base}. Introduzca una columna ficticia de demanda $5$ y costo $0$, resuelva en \texttt{SciPy} y reporte el costo óptimo y qué almacén retiene las $5$ cajas excedentes.
+  \item \textbf{Asignación de beneficio máximo.} Interprete la matriz $C$ del Ejemplo~\ref{ej:asignacion_base} como matriz de beneficios y resuelva el problema de maximización con \texttt{linear\_sum\_assignment(C, maximize=True)}.
+  \item \textbf{Brigada no disponible.} Penalice $c_{21} = 999$ (indexación base 1: brigada 2, zona 1) en el Ejemplo~\ref{ej:asignacion_base} y determine la nueva asignación óptima y su incremento de tiempo respecto a $13$ minutos.
+\end{enumerate}
+
+\newpage
+\section*{Soluciones comentadas}
+\addcontentsline{toc}{section}{Soluciones comentadas}
+
+\begin{enumerate}[leftmargin=18pt,itemsep=6pt]
+  \item \textbf{Conteo de base y redundancia.} Se escriben $4 + 6 = 10$ restricciones de igualdad; como la suma de ofertas iguala la suma de demandas, una ecuación es redundante y quedan $9$ ecuaciones independientes. Toda solución básica factible no degenerada tiene exactamente $m + n - 1 = 9$ celdas básicas.
+
+  \item \textbf{Invariancia del método húngaro.} Toda asignación factible $X$ cumple $\sum_{j=1}^n x_{ij} = 1$ para cada fila $i$. Por tanto, el nuevo costo total es $\sum_{i, j} (c_{ij} - k_i) x_{ij} = \sum_{i, j} c_{ij} x_{ij} - \sum_{i=1}^n k_i$. Como el término $\sum k_i$ es constante para toda solución factible, minimizar el costo reducido equivale exactamente a minimizar el costo original.
+
+  \item \textbf{Traslación de multiplicadores.} Con $u' = (5, 8, 8)$ y $v' = (1, 1, 5, -3)$, se cumple $u_i' + v_j' = (u_i + 5) + (v_j - 5) = u_i + v_j$, así que todos los costos reducidos $\bar{c}_{ij}$ permanecen idénticos. Además, $\sum_i a_i u_i' + \sum_j b_j v_j' = 810 + 5(100 - 100) = 810$, lo que refleja el grado de libertad dual introducido por el balance exacto.
+
+  \item \textbf{Ruta bloqueada ($c_{12} = 999$).} La solución óptima pasa a ser $x_{11} = 5$, $x_{13} = 25$, $x_{21} = 15$, $x_{24} = 25$, $x_{32} = 30$, con costo total $z^* = 5(8) + 25(10) + 15(9) + 25(7) + 30(9) = 870$ dólares (incremento de $60$ dólares). La clínica 2 pasa a abastecerse íntegramente desde el almacén 3.
+
+  \item \textbf{Transporte desbalanceado ($b_4 = 20$).} Con columna ficticia $b_5 = 5$ y costo $0$, el óptimo es $x_{12} = 20$, $x_{13} = 10$, $x_{21} = 20$, $x_{23} = 15$, $x_{25} = 5$, $x_{32} = 10$, $x_{34} = 20$, con costo total $z^* = 785$ dólares. El almacén 2 conserva las $5$ cajas sin despachar.
+
+  \item \textbf{Asignación de beneficio máximo.} La asignación óptima en indexación base 1 es $\{(1,1),\allowbreak (2,4),\allowbreak (3,2),\allowbreak (4,3)\}$ (en base 0: $\{(0,0),\allowbreak (1,3),\allowbreak (2,1),\allowbreak (3,2)\}$), con valor total $9 + 7 + 8 + 9 = 33$ unidades.
+
+  \item \textbf{Brigada no disponible ($c_{21} = 999$).} La nueva asignación óptima en base 1 es $\{(1,2),\allowbreak (2,3),\allowbreak (3,1),\allowbreak (4,4)\}$ (en base 0: $\{(0,1),\allowbreak (1,2),\allowbreak (2,0),\allowbreak (3,3)\}$), con tiempo total $2 + 3 + 5 + 4 = 14$ minutos, apenas $1$ minuto mayor que la solución base.
+\end{enumerate}
+
+\section*{Lista de verificación de dominio}
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item[$\square$] Balanceo correctamente cualquier problema de transporte mediante un nodo ficticio y cuento los $m + n - 1$ arcos básicos.
+  \item[$\square$] Construyo soluciones iniciales con esquina noroeste y Vogel y certifico optimalidad con los multiplicadores $u_i, v_j$.
+  \item[$\square$] Puedo demostrar mediante la regla de Cramer por qué la unimodularidad total evita declarar variables enteras en transporte y asignación.
+  \item[$\square$] Ejecuté \texttt{practica\_07\_modelos\_de\_transporte\_y\_asignacion.ipynb} en Google Colab y aprobé los tres ejercicios con \texttt{assert}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{../comun/referencias}
+
+\end{document}

@@ -1,0 +1,106 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{../comun/autoestudio}
+
+\configurarEncabezado{Guía semanal de sincronización · Bloque de investigación y desarrollo}
+
+\begin{document}
+
+\tituloModulo
+  {Guía complementaria · Bloque de investigación y desarrollo}
+  {Ruta semanal de autoestudio para llegar a tono con el reto}
+  {MA2001B · Sincronización entre módulos neutros, pódcast de NonLinear Academy y sesiones 1 a 14}
+
+\begin{cajapodcast}[Cómo utilizar esta guía]
+  Los módulos temáticos (\texttt{00} a \texttt{10}) y la serie \nombreSeriePodcast\ son materiales independientes de autoestudio que cubren los nueve temas oficiales de \texttt{MA2001B}. Esta guía indica únicamente el orden sugerido para estudiar esos recursos antes de cada sesión, micro-verificación en Google Colab y Checkpoint del bloque de investigación y desarrollo, de manera que todo el equipo avance con bases homogéneas independientemente del orden elegido en las sesiones teóricas.
+  \begin{itemize}[leftmargin=14pt,itemsep=2pt,topsep=2pt]
+    \item \textbf{Lista completa en YouTube:} \url{\urlListaPodcast} (\atribucionPodcast).
+    \item \textbf{Disponibilidad actual de notas PDF y cuadernos:} los módulos \texttt{00} a \texttt{10} están disponibles en su totalidad; los episodios \texttt{01} a \texttt{09} cuentan con enlace directo en YouTube y los episodios \texttt{10} a \texttt{16} están integrados en la lista oficial.
+  \end{itemize}
+\end{cajapodcast}
+
+\section{Principio de estudio semanal}
+
+Cada semana del curso combina dos frentes complementarios:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item \textbf{Preparación autónoma previa:} escuchar el episodio indicado de NonLinear Academy, leer las secciones clave del módulo de autoestudio y resolver al menos un ejercicio en el cuaderno de Google Colab correspondiente.
+  \item \textbf{Transferencia en sesión y proyecto:} aplicar esa habilidad en el caso maestro continuo de coinversión productiva e inclusión financiera ligada a remesas en las dieciséis alcaldías de la Ciudad de México (micro-verificaciones en las sesiones \texttt{2, 3, 4, 6, 7, 8, 12 y 14}) y luego transferirla al problema asignado del equipo con datos abiertos de Data México (Checkpoints \texttt{1} a \texttt{7}).
+\end{enumerate}
+
+\section{Calendario semanal de sincronización (semanas 1 a 8)}
+
+La Tabla~\ref{tab:sincronizacion} detalla qué estudiar antes de cada bloque de sesiones, junto con el hito o evaluación formativa vinculada en el bloque de investigación y desarrollo.
+
+\begin{table}[H]
+\centering
+\caption{Ruta de autoestudio recomendada para las sesiones 1 a 14 del bloque de investigación y desarrollo.}
+\label{tab:sincronizacion}
+{\footnotesize
+\begin{tabularx}{\textwidth}{@{}c c >{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Semana} & \textbf{Sesión} & \textbf{Módulo y estado} & \textbf{Episodios} & \textbf{Preparación previa e hito asociado} \\
+\midrule
+1 & 1 y 2 & \textbf{Módulo 00:} Arranque y entorno (disponible); \textbf{Módulo 01:} Programación lineal (disponible) & \enlaceEpisodioCorto{01} & Antes de la sesión 2: completar ejercicios 1 y 2 del Módulo 00. Hitos: \textbf{Micro-verificación 1} y \textbf{Checkpoint 1} (acta, equipo y referencias iniciales). \\
+\midrule
+2 & 3 y 4 & \textbf{Módulo 01:} Programación lineal y solución gráfica (disponible) & \enlaceEpisodioCorto{02} & Repasar subtemas \texttt{1.1} a \texttt{1.3} y las tres comprobaciones obligatorias. Hitos: \textbf{Micro-verificaciones 2 y 3} y \textbf{Checkpoint 2} (datos portables y sección de datos en LaTeX). \\
+\midrule
+3 & 5 y 6 & \textbf{Módulo 02:} Modelación de problemas lineales (disponible) & \enlaceEpisodioCorto{03}, \enlaceEpisodioCorto{04} & Dominar el contrato mínimo de notación y la indexación multi-índice antes de redactar el modelo. Hitos: taller formativo (sesión 5), \textbf{Micro-verificación 4} y \textbf{Checkpoint 3}. \\
+\midrule
+4 & 7 & \textbf{Módulo 03:} Método simplex (disponible) & \enlaceEpisodioCorto{05}, \enlaceEpisodioCorto{06} & Repasar forma estándar, soluciones alternativas y problemas no acotados. Hito: \textbf{Micro-verificación 5} (modelo base en \texttt{SciPy}, \texttt{Pyomo} y \texttt{OR-Tools}). \\
+\midrule
+4 & 8 & \textbf{Módulo 04:} Soluciones iniciales; \textbf{Módulo 05:} Sensibilidad (disponibles) & \enlaceEpisodioCorto{07}, \enlaceEpisodioCorto{08} & Estudiar diagnóstico de infactibilidad, costos reducidos, rangos y signos de precios sombra. Hitos: \textbf{Micro-verificación 6} y \textbf{Checkpoint 4}. \\
+\midrule
+5 & 9 & \textbf{Módulo 06:} Dualidad y simplex dual (disponible) & \enlaceEpisodioCorto{09} & Preparar lectura económica dual y holgura complementaria para resultados ejecutivos. Hitos: taller formativo y \textbf{Checkpoint 5} (ficha de una página). \\
+\midrule
+6 & 11 & \textbf{Módulo 07:} Transporte y asignación; \textbf{Módulo 08:} Redes (disponibles) & \enlaceEpisodioCorto{10}, \enlaceEpisodioCorto{11}, \enlaceEpisodioCorto{12}, \enlaceEpisodioCorto{13} & Revisar transporte, asignación, unimodularidad total, camino más corto y flujos en \texttt{NetworkX} y \texttt{OR-Tools}. Hito: taller formativo y extensión en red. \\
+\midrule
+6 & 12 & \textbf{Módulo 09:} Programación entera (disponible) & \enlaceEpisodioCorto{14}, \enlaceEpisodioCorto{15} & Estudiar variables binarias, restricciones lógicas, relajación lineal, cortes y ramificación. Hitos: \textbf{Micro-verificación 7} y \textbf{Checkpoint 6}. \\
+\midrule
+7 y 8 & 13 y 14 & \textbf{Módulo 10:} Cierre integrador (disponible) & \enlaceEpisodioCorto{16} & Integrar diagnóstico estructural, comparación de tres escenarios y auditoría reproducible. Hitos: taller formativo (sesión 13), \textbf{Micro-verificación 8} y \textbf{Checkpoint 7}. \\
+\bottomrule
+\end{tabularx}
+}
+\end{table}
+
+\begin{observacion}[Semanas 5, 8, 9 y 10]
+Las sesiones \texttt{10} y \texttt{19} corresponden a las evaluaciones escritas de lecturas científicas de acceso abierto; las sesiones \texttt{15} a \texttt{18} integran el taller editorial del artículo científico en LaTeX, la revisión técnica docente y el póster digital; y la sesión \texttt{20} cierra con la feria de póster. Durante esas semanas no se introducen módulos temáticos nuevos, sino que se consulta el módulo pertinente como referencia de rigor.
+\end{observacion}
+
+\newpage
+\section{Puente conceptual hacia el caso maestro y el proyecto con Data México}
+
+La Tabla~\ref{tab:puente} muestra cómo cada concepto entrenado en los módulos neutros de autoestudio se transfiere directamente al caso maestro continuo de la Ciudad de México y al estudio aplicado del equipo.
+
+\begin{table}[H]
+\centering
+\caption{Transferencia de conceptos desde los módulos de autoestudio hacia el bloque aplicado.}
+\label{tab:puente}
+{\small
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X @{}}
+\toprule
+\textbf{Concepto de autoestudio} & \textbf{Aplicación en el caso maestro (Ciudad de México)} & \textbf{Transferencia al proyecto del equipo} \\
+\midrule
+Contrato de notación y supuestos lineales (Módulos 00 y 01) & Definición explícita de presupuesto, absorción por alcaldía y cotas de equidad territorial & Sección de formulación matemática compilada desde el inicio en LaTeX \\
+\midrule
+Escalamiento multi-índice (Módulo 02) & Asignación por par alcaldía--programa de coinversión productiva ligada a remesas & Mínimo tres familias de restricciones estructurales calibradas con datos reales \\
+\midrule
+Implementación cruzada y diagnóstico (Módulos 03 y 04) & Contraste entre \texttt{SciPy}, \texttt{Pyomo} y \texttt{OR-Tools}; verificación ante infactibilidad & Modelo lineal base depurado en el espacio de trabajo de GitHub Classroom \\
+\midrule
+Precios sombra y dualidad económica (Módulos 05 y 06) & Cuantificación del impacto marginal de ampliar presupuesto o flexibilizar cuotas periféricas & Interpretación de política pública y ficha ejecutiva de una página \\
+\midrule
+Redes y programación entera mixta (Módulos 07, 08 y 09) & Localización binaria de centros presenciales de inclusión financiera con radio máximo de traslado & Extensión discreta o de redes con brecha medida frente a la relajación lineal \\
+\midrule
+Integración y escenarios (Módulo 10) & Evaluación de resiliencia ante choques externos de remesas y cambios de cobertura & Tres escenarios resueltos a optimalidad y tablas reproducibles en el artículo \\
+\bottomrule
+\end{tabularx}
+}
+\end{table}
+
+\section{Recomendación práctica de uso}
+
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item \textbf{Si ya domina un tema en clase:} omita el video introductorio y pase directamente a la caja de tres comprobaciones obligatorias y a los ejercicios con \texttt{assert} en Google Colab para confirmar soltura computacional.
+  \item \textbf{Si todavía no ve ese tema en teoría:} escuche primero el episodio de NonLinear Academy (quince a veintidós minutos), lea el resumen de definiciones y resuelva los dos primeros ejercicios del PDF antes de asistir a la sesión.
+  \item \textbf{Prioridad de entrega:} los ejercicios de los módulos \texttt{00} a \texttt{10} son formativos y de autoestudio; los entregables evaluables del bloque son las lecturas semanales, las micro-verificaciones en Colab, los Checkpoints del proyecto y los productos finales acordados en Canvas.
+\end{itemize}
+
+\end{document}

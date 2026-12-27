@@ -1,0 +1,193 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{../comun/autoestudio}
+
+\configurarEncabezado{Módulo 08 · Tema 8: Modelación en redes}
+
+\begin{document}
+
+\tituloModulo
+  {Módulo 08 · Tema 8 (subtemas 8.1 a 8.5)}
+  {Modelación en redes: camino más corto, flujos y simplex para redes}
+  {Unidad de formación MA2001B · Optimización combinatoria eficiente · Tiempo estimado de autoestudio: 4.5 horas}
+
+\begin{cajapodcast}[Recursos audiovisuales y práctica en Google Colab]
+  \begin{itemize}[leftmargin=14pt,itemsep=2pt,topsep=2pt]
+    \item \textbf{Parte 1 (subtemas 8.1 y 8.2):} \enlaceEpisodio{12} (invitado histórico: \invitadoEpisodio{12}).
+    \item \textbf{Parte 2 (subtemas 8.3 a 8.5):} \enlaceEpisodio{13} (invitados históricos: \invitadoEpisodio{13}).
+    \item \textbf{Serie:} \nombreSeriePodcast, producido por \atribucionPodcast.
+    \item \textbf{Cuaderno de práctica autónoma:} abra \texttt{practica\_08\_modelacion\_en\_\allowbreak redes.ipynb} en Google Colab para resolver redes con \texttt{NetworkX}, la matriz de incidencia en \texttt{SciPy}, \texttt{SimpleMaxFlow} y \texttt{SimpleMinCostFlow} de \texttt{Google OR-Tools} y \texttt{Pyomo}.
+  \end{itemize}
+\end{cajapodcast}
+
+\section{Objetivos de aprendizaje}
+
+Al finalizar este módulo, la persona estudiante será capaz de:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item Representar problemas de red mediante grafos dirigidos y la matriz de incidencia nodo-arco, justificando su unimodularidad total (\texttt{8.1}).
+  \item Formular el problema del camino más corto como programa lineal y aplicar el algoritmo de Dijkstra cuando los pesos son no negativos (\texttt{8.2}).
+  \item Demostrar la dualidad débil entre flujo máximo y corte mínimo e identificar los arcos cuello de botella (\texttt{8.3}).
+  \item Formular el problema general de flujo de costo mínimo y explicar la intuición geométrica del método simplex para redes mediante árboles generadores (\texttt{8.4} y \texttt{8.5}).
+\end{enumerate}
+
+\section{Parte 1 · Grafos dirigidos y camino más corto (subtemas 8.1 y 8.2)}
+
+Un \textbf{grafo dirigido} (o red) es un par $G = (V, E)$, donde $V$ es el conjunto finito de \emph{nodos} (vértices) y $E \subseteq V \times V$ es el conjunto de \emph{arcos dirigidos} $(u, v)$ que conectan un nodo de salida $u$ con un nodo de llegada $v$ \cite{bazaraa_2009,hagberg_2008}. Cada arco puede tener asociados un costo unitario $c_{uv}$ y una capacidad máxima $u_{uv} \geq 0$; cada nodo $i \in V$ puede tener un suministro neto $b_i$ (positivo si es fuente, negativo si es demanda o sumidero, y cero si es nodo de transbordo).
+
+\subsection{La matriz de incidencia nodo-arco y su unimodularidad total}
+
+Asociamos a cada grafo dirigido $G = (V, E)$ su \textbf{matriz de incidencia nodo-arco} $M \in \{-1, 0, 1\}^{|V| \times |E|}$: en la columna correspondiente al arco $e = (u, v)$, la entrada en la fila $u$ vale $+1$ (flujo saliente), la entrada en la fila $v$ vale $-1$ (flujo entrante) y todas las demás valen $0$. La conservación de flujo en todos los nodos se escribe de manera compacta como $M x = b$.
+
+\begin{proposicion}[Unimodularidad total de redes dirigidas]
+\label{prop:tu_redes}%
+La matriz de incidencia nodo-arco $M$ de cualquier grafo dirigido es totalmente unimodular. En consecuencia, si los suministros netos $b_i$ y las capacidades $u_{uv}$ son enteros, todo vértice del poliedro de flujos $\{x : M x = b,\; 0 \leq x \leq u\}$ tiene coordenadas enteras.
+\end{proposicion}
+\begin{proof}[Bosquejo por inducción]
+Toda submatriz cuadrada $B$ de orden $k$ de $M$ contiene a lo sumo un $+1$ y un $-1$ por columna. Si alguna columna es nula, $\det(B) = 0$. Si alguna columna tiene exactamente una entrada no nula ($\pm 1$), se expande por cofactores a lo largo de esa columna y el resultado sigue por hipótesis inductiva sobre el orden $k - 1$. Si todas las columnas tienen exactamente un $+1$ y un $-1$, la suma de todas las filas de $B$ es el vector cero, por lo que sus filas son linealmente dependientes y $\det(B) = 0$. El caso base $k = 1$ es inmediato. La integralidad se deduce aplicando el Teorema de Cramer visto en el Módulo 07.
+\end{proof}
+
+\subsection{Formulación lineal del camino más corto y algoritmo de Dijkstra}
+
+\bloqueNotacion
+  {$G = (V, E)$ red vial dirigida con origen $s \in V$ y destino $t \in V$.}
+  {$w_{uv} \geq 0$ tiempo o longitud de recorrido del arco $(u, v) \in E$ (minutos).}
+  {$x_{uv} \in [0, 1]$ indicador de paso por el arco $(u, v)$ (la Proposición~\ref{prop:tu_redes} garantiza $x_{uv}^* \in \{0, 1\}$ sin exigir integralidad explícita).}
+  {minimizar $z = \sum_{(u, v) \in E} w_{uv} x_{uv}$ (minutos).}
+  {conservación de flujo para enviar exactamente una unidad desde $s$ hasta $t$:
+  \[
+    \sum_{v : (i, v) \in E} x_{iv} - \sum_{u : (u, i) \in E} x_{ui} =
+    \begin{cases}
+      +1 & \text{si } i = s, \\
+      -1 & \text{si } i = t, \\
+      0  & \text{si } i \in V \setminus \{s, t\},
+    \end{cases}
+    \qquad 0 \leq x_{uv} \leq 1 \quad \forall (u, v) \in E.
+  \]}
+
+El \textbf{algoritmo de Dijkstra} resuelve el problema desde un origen $s$ hacia todos los nodos cuando $w_{uv} \geq 0$ para todo $(u, v) \in E$: mantiene una distancia tentativa $d(v)$ y un conjunto de nodos permanentes $P$. En cada paso fija el nodo $u \notin P$ con menor distancia tentativa $d(u)$ (como los pesos son no negativos, ningún rodeo posterior puede reducir $d(u)$) y relaja cada arco saliente $(u, v)$ haciendo $d(v) \leftarrow \min\{d(v), d(u) + w_{uv}\}$.
+
+\begin{ejemplo}[Red vial de siete nodos: Base 0 hacia Hospital 6]
+\label{ej:camino_corto}%
+Con los once arcos dirigidos $(0,1,4)$, $(0,2,2)$, $(1,2,1)$, $(1,3,5)$, $(2,3,8)$, $(2,4,10)$, $(3,4,2)$, $(3,5,6)$, $(4,5,3)$, $(4,6,7)$ y $(5,6,2)$ (formato $(u, v, \text{minutos})$), Dijkstra fija los nodos en el orden $0, 2, 1, 3, 4, 5, 6$ con distancias mínimas $\{0:0,\; 2:2,\; 1:4,\; 3:9,\; 4:11,\; 5:14,\; 6:16\}$. La ruta más corta hacia el Hospital 6 es $0 \to 1 \to 3 \to 4 \to 5 \to 6$ con tiempo total de $16$ minutos (Figura~\ref{fig:camino_corto}).
+\end{ejemplo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figuras/fig_08_camino_corto.pdf}
+\caption{Red vial dirigida del Ejemplo~\ref{ej:camino_corto}. Se resalta la ruta óptima de tiempo mínimo ($16$ minutos) y las distancias definitivas $d$ desde el origen $0$.}
+\label{fig:camino_corto}
+\end{figure}
+
+\section{Parte 2 · Flujo máximo, flujo de costo mínimo y simplex para redes (subtemas 8.3 a 8.5)}
+
+\subsection{Flujo máximo y teorema de corte mínimo (Ford--Fulkerson)}
+
+En el problema de \textbf{flujo máximo}, se desea enviar la mayor cantidad posible $v$ de flujo desde una fuente $s$ hasta un sumidero $t$ respetando las capacidades $0 \leq f_{uv} \leq u_{uv}$ y la conservación de flujo en todos los nodos intermedios $i \in V \setminus \{s, t\}$. Un \textbf{corte $s$--$t$} es una partición $(S, T)$ de $V$ tal que $s \in S$ y $t \in T$; su capacidad es la suma de capacidades de los arcos que \emph{salen} de $S$ hacia $T$:
+\[
+  \operatorname{cap}(S, T) = \sum_{\substack{(u, v) \in E \\ u \in S,\; v \in T}} u_{uv}.
+\]
+
+\begin{teorema}[Flujo máximo y corte mínimo]
+\label{thm:maxflow_mincut}%
+Para todo flujo factible $f$ de valor $v$ y todo corte $s$--$t$ $(S, T)$ se cumple la \emph{dualidad débil} $v \leq \operatorname{cap}(S, T)$. Más aún, en el óptimo, el valor del flujo máximo coincide exactamente con la capacidad del corte mínimo: $\max v = \min_{(S, T)} \operatorname{cap}(S, T)$.
+\end{teorema}
+\begin{proof}[Demostración de dualidad débil]
+Sumando las ecuaciones de balance sobre todos los nodos $i \in S$ se cancelan todos los arcos internos con ambos extremos en $S$, quedando
+\[
+  v = \sum_{\substack{(u, v) \in E \\ u \in S,\; v \in T}} f_{uv} - \sum_{\substack{(u, v) \in E \\ u \in T,\; v \in S}} f_{uv}.
+\]
+Como $f_{uv} \leq u_{uv}$ en los arcos que cruzan de $S$ a $T$ y $f_{uv} \geq 0$ en los arcos de regreso de $T$ a $S$, se concluye de inmediato $v \leq \sum_{u \in S,\, v \in T} u_{uv} = \operatorname{cap}(S, T)$. La igualdad en el óptimo surge cuando la red residual no admite ningún camino aumentante de $s$ a $t$; el conjunto $S$ de nodos aún alcanzables desde $s$ en la red residual define el corte mínimo saturado \cite{bazaraa_2009}.
+\end{proof}
+
+\begin{ejemplo}[Red hidráulica de seis nodos]
+\label{ej:flujo_hidraulico}%
+Considere los diez arcos dirigidos $(u, v, \text{capacidad}, \text{costo})$: $(0,1,16,2)$, $(0,2,13,5)$, $(1,2,10,1)$, $(1,3,12,4)$, $(2,1,4,1)$, $(2,4,14,3)$, $(3,2,9,1)$, $(3,5,20,2)$, $(4,3,7,2)$ y $(4,5,4,6)$. El flujo máximo desde el nodo $0$ hasta el nodo $5$ vale $23$ unidades y coincide con la capacidad del corte mínimo $S = \{0, 1, 2, 4\}$, $T = \{3, 5\}$, cuyos arcos salientes son $(1,3)$, $(4,3)$ y $(4,5)$ con capacidades $12 + 7 + 4 = 23$ (Figura~\ref{fig:flujo_max_corte}).
+\end{ejemplo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figuras/fig_08_flujo_max_corte.pdf}
+\caption{Flujo máximo y corte mínimo saturado en la red hidráulica del Ejemplo~\ref{ej:flujo_hidraulico}. Cada etiqueta muestra flujo asignado sobre capacidad disponible; el arco $(3,2)$ regresa de $T$ hacia $S$ y no suma al corte.}
+\label{fig:flujo_max_corte}
+\end{figure}
+
+\subsection{Flujo de costo mínimo y método simplex para redes}
+
+El \textbf{flujo de costo mínimo} unifica en un solo modelo al transporte, la asignación, el camino más corto y el flujo máximo:
+\[
+  \min \; \sum_{(u, v) \in E} c_{uv} f_{uv} \qquad \text{sujeto a} \qquad
+  \sum_{v : (i, v) \in E} f_{iv} - \sum_{u : (u, i) \in E} f_{ui} = b_i \quad \forall i \in V, \qquad
+  0 \leq f_{uv} \leq u_{uv},
+\]
+bajo la condición de balance global $\sum_{i \in V} b_i = 0$. En el Ejemplo~\ref{ej:flujo_hidraulico}, despachar $18$ unidades desde el nodo $0$ ($b_0 = +18$) hacia el nodo $5$ ($b_5 = -18$) cuesta exactamente $160$ unidades monetarias (verificable con \texttt{network\_simplex} de \texttt{NetworkX}, \texttt{SimpleMinCostFlow} de \texttt{Google OR-Tools} y \texttt{Pyomo} \cite{hagberg_2008,ortools_2026,bynum_2021}).
+
+\textbf{Intuición del método simplex para redes (subtema 8.5):} toda base factible de un problema de flujo de costo mínimo corresponde a un \emph{árbol generador} de $|V| - 1$ arcos básicos (los arcos no básicos se fijan en su cota inferior $0$ o en su capacidad superior $u_{uv}$). En lugar de invertir matrices, el algoritmo asigna potenciales nodales $\pi_i$ (variables duales) cumpliendo $\pi_u - \pi_v = c_{uv}$ sobre el árbol, evalúa costos reducidos $\bar{c}_{uv} = c_{uv} - \pi_u + \pi_v$ en los arcos no básicos y pivotea actualizando flujo exclusivamente a lo largo del único ciclo cerrado creado al insertar un arco entrante en el árbol.
+
+\begin{comprobacion}[Verificación integral de modelos de redes]
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Consistencia dimensional y convención de signos:} verifique si la biblioteca usa suministro positivo ($b_0 = +18$ en \texttt{OR-Tools} y en $M x = b$) o demanda positiva (\texttt{demand = -18} en el nodo fuente de \texttt{NetworkX}).
+  \item \textbf{Conservación de flujo en todo nodo:} en el Ejemplo~\ref{ej:flujo_hidraulico} (flujo máximo $23$), el nodo $1$ recibe $13$ y envía $1 + 12 = 13$; el nodo $2$ recibe $10 + 1 = 11$ y envía $11$; el nodo $4$ recibe $11$ y envía $7 + 4 = 11$; el nodo $3$ recibe $12 + 7 = 19$ y envía $19$.
+  \item \textbf{Certificado de corte mínimo:} todo arco de $S$ a $T$ está saturado ($12/12$, $7/7$, $4/4$) y todo arco de $T$ a $S$ lleva flujo cero ($(3,2)$ lleva $0/9$), certificando optimalidad global por el Teorema~\ref{thm:maxflow_mincut}.
+\end{enumerate}
+\end{comprobacion}
+
+\begin{errorfrecuente}[Errores frecuentes al modelar redes]
+\begin{itemize}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Aplicar Dijkstra con arcos de costo negativo:} Dijkstra asume $w_{uv} \geq 0$ al declarar permanentes los nodos; con pesos negativos puede fijar una distancia subóptima. En ese caso use Bellman--Ford o la formulación lineal.
+  \item \textbf{Invertir el signo de \texttt{demand} en \texttt{NetworkX}:} en \texttt{nx.network\_simplex}, una fuente tiene demanda \emph{negativa} y un sumidero tiene demanda \emph{positiva}; invertirlos produce infactibilidad o flujos inversos.
+  \item \textbf{Sumar arcos de regreso en la capacidad de un corte:} en $\operatorname{cap}(S, T)$ únicamente se suman arcos dirigidos desde $S$ hacia $T$, nunca desde $T$ hacia $S$.
+\end{itemize}
+\end{errorfrecuente}
+
+\section{Ejercicios graduados de autoestudio}
+
+\textbf{Nivel 1 · Comprensión y rigor}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt]
+  \item \textbf{Tabla de unificación.} Explique qué valores toman los suministros $b_i$, las capacidades $u_{uv}$ y los costos $c_{uv}$ para recuperar (a) el camino más corto y (b) el problema de asignación a partir del flujo de costo mínimo.
+  \item \textbf{Fallo de Dijkstra con peso negativo.} Construya un grafo dirigido de tres nodos $(0, 1, 2)$ con un peso negativo donde fijar el nodo de menor distancia tentativa produzca un camino erróneo si no se permite reabrir nodos.
+\end{enumerate}
+
+\textbf{Nivel 2 · Análisis estructural de cortes y rutas}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Congestión en el camino más corto.} En el Ejemplo~\ref{ej:camino_corto}, incremente el tiempo del arco $(3, 4)$ de $2$ a $10$ minutos. Determine manualmente la nueva ruta más corta y su tiempo total.
+  \item \textbf{Verificación de corte no mínimo.} En el Ejemplo~\ref{ej:flujo_hidraulico}, calcule la capacidad del corte $S = \{0, 1\}$, $T = \{2, 3, 4, 5\}$ y compruebe la desigualdad de dualidad débil frente a $v^* = 23$.
+\end{enumerate}
+
+\textbf{Nivel 3 · Cómputo e interpretación (verificar en Colab)}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Árbol completo de distancias.} Calcule desde la Base $0$ la distancia mínima hacia cada uno de los siete nodos del Ejemplo~\ref{ej:camino_corto} utilizando \texttt{NetworkX} y verifique coincidencia con la formulación lineal de la matriz de incidencia en \texttt{SciPy} \cite{virtanen_2020}.
+  \item \textbf{Ampliación del cuello de botella.} En el Ejemplo~\ref{ej:flujo_hidraulico}, amplíe la capacidad del arco $(4, 5)$ de $4$ a $10$. Calcule el nuevo flujo máximo, identifique el nuevo corte mínimo y explique por qué el incremento es menor que $6$.
+  \item \textbf{Despacho máximo a costo mínimo.} En el Ejemplo~\ref{ej:flujo_hidraulico}, calcule el costo mínimo de enviar las $23$ unidades completas de flujo máximo y compárelo contra el despacho de $18$ unidades ($160$).
+\end{enumerate}
+
+\newpage
+\section*{Soluciones comentadas}
+\addcontentsline{toc}{section}{Soluciones comentadas}
+
+\begin{enumerate}[leftmargin=18pt,itemsep=6pt]
+  \item \textbf{Unificación.} (a) Camino más corto: $b_s = +1$, $b_t = -1$, $b_i = 0$ para el resto, $u_{uv} = +\infty$ (o $1$) y $c_{uv} = w_{uv}$. (b) Asignación: grafo bipartito con $b_i = +1$ en agentes, $b_j = -1$ en tareas, $u_{ij} = 1$ y $c_{ij}$ igual al costo de asignación.
+
+  \item \textbf{Contraejemplo para Dijkstra.} Considere los arcos $(0, 1, 2)$, $(0, 2, 5)$ y $(2, 1, -4)$. Dijkstra fija primero $d(1) = 2$ (menor distancia tentativa) y declara al nodo $1$ permanente antes de explorar el nodo $2$. Luego descubre que la ruta $0 \to 2 \to 1$ cuesta $5 - 4 = 1 < 2$, pero ya no actualiza el nodo $1$.
+
+  \item \textbf{Congestión en $(3, 4) = 10$.} Al encarecer $(3, 4)$, el paso $3 \to 4 \to 5$ cuesta $10 + 3 = 13$ frente al arco directo $(3, 5)$ de costo $6$. La nueva ruta más corta es $0 \to 1 \to 3 \to 5 \to 6$ con tiempo total $4 + 5 + 6 + 2 = 17$ minutos (incremento de $1$ minuto).
+
+  \item \textbf{Corte $S = \{0, 1\}$, $T = \{2, 3, 4, 5\}$.} Los arcos dirigidos de $S$ hacia $T$ son $(0, 2)$ (capacidad $13$), $(1, 2)$ (capacidad $10$) y $(1, 3)$ (capacidad $12$). El arco $(2, 1)$ regresa de $T$ a $S$ y no se suma. Así $\operatorname{cap}(S, T) = 13 + 10 + 12 = 35 \geq 23$, cumpliendo la dualidad débil.
+
+  \item \textbf{Árbol completo de distancias.} Desde el nodo $0$, las distancias exactas son $\{0:0,\; 1:4,\; 2:2,\; 3:9,\; 4:11,\; 5:14,\; 6:16\}$. La formulación con la matriz de incidencia en \texttt{SciPy} arroja $x_{uv}^* \in \{0, 1\}$ exactos y costo $16.00$ minutos.
+
+  \item \textbf{Ampliación de $(4, 5)$ a $10$.} El flujo máximo sube de $23$ a $26$ unidades (solo $+3$, no $+6$). Ahora el cuello de botella se traslada al corte $S = \{0, 1, 2\}$, $T = \{3, 4, 5\}$, con arcos $(1, 3)$ (capacidad $12$) y $(2, 4)$ (capacidad $14$), cuya suma es $12 + 14 = 26$.
+
+  \item \textbf{Despacho máximo a costo mínimo ($23$ unidades).} El costo mínimo sube de $160$ (para $18$ unidades) a $228$ unidades monetarias (un costo promedio de $13.6$ por cada una de las $5$ unidades adicionales frente a $8.89$ en las primeras $18$), pues las rutas baratas ya estaban saturadas.
+\end{enumerate}
+
+\section*{Lista de verificación de dominio}
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item[$\square$] Construyo la matriz de incidencia nodo-arco $M$ y explico por qué sus vértices son enteros.
+  \item[$\square$] Resuelvo el camino más corto con Dijkstra y con programación lineal, reconociendo el límite ante pesos negativos.
+  \item[$\square$] Verifico un flujo máximo exhibiendo su corte mínimo saturado de igual capacidad.
+  \item[$\square$] Ejecuté \texttt{practica\_08\_modelacion\_en\_redes.ipynb} en Google Colab y aprobé los tres ejercicios con \texttt{assert}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{../comun/referencias}
+
+\end{document}

@@ -1,0 +1,273 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{../comun/autoestudio}
+
+\configurarEncabezado{Módulo 02 · Tema 2: Modelación de problemas lineales}
+
+\begin{document}
+
+\tituloModulo
+  {Módulo 02 · Tema 2 (subtemas 2.1 y 2.2 · Partes 1 y 2)}
+  {Modelación de problemas lineales: de la dieta al escalamiento multiperiodo}
+  {Unidad de formación MA2001B · Tiempo estimado de autoestudio: 4 horas}
+
+\begin{cajapodcast}[Recursos audiovisuales y práctica en Google Colab]
+  \begin{itemize}[leftmargin=14pt,itemsep=2pt,topsep=2pt]
+    \item \textbf{Parte 1 (subtemas \texttt{2.1} y \texttt{2.2} clásicos):} \enlaceEpisodio{03} (invitado histórico: \invitadoEpisodio{03}).
+    \item \textbf{Parte 2 (subtema \texttt{2.2} multi-índice y multiperiodo):} \enlaceEpisodio{04} (invitado histórico: \invitadoEpisodio{04}).
+    \item \textbf{Atribución:} \nombreSeriePodcast, producido por \atribucionPodcast.
+    \item \textbf{Cuaderno de práctica autónoma:} abra \texttt{practica\_02\_modelacion\_de\_\allowbreak problemas\_lineales.ipynb} en Google Colab para comparar formulación matricial y algebraica y validar sus soluciones con \texttt{assert}.
+  \end{itemize}
+\end{cajapodcast}
+
+\section{Objetivos de aprendizaje}
+
+Al completar este módulo, la persona estudiante será capaz de:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item Aplicar sistemáticamente los siete pasos de construcción de modelos lineales a partir de enunciados estructurados (\texttt{2.1}).
+  \item Linealizar restricciones de proporción y formular problemas clásicos de dieta y mezcla industrial bajo el contrato mínimo de notación (\texttt{2.2}, Parte 1).
+  \item Construir formulaciones multi-índice con ecuaciones de balance de inventario para planeación multiperiodo y traducirlas a \texttt{Pyomo} y \texttt{Google OR-Tools} (\texttt{2.2}, Parte 2).
+  \item Comprobar unidades, holguras y signos duales antes de interpretar recomendaciones operativas.
+\end{enumerate}
+
+\section{Parte 1 · Los siete pasos y los clásicos de mezcla (subtema 2.1 y 2.2)}
+
+La modelación matemática es el arte disciplinado de traducir una situación real en ecuaciones verificables. George Stigler formuló en 1945 el problema de la dieta mínima como un hito temprano de la investigación de operaciones: encontrar la combinación más económica de alimentos que cubra los requerimientos nutricionales diarios.
+
+\subsection{Los siete pasos para construir modelos lineales}
+
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item \textbf{Comprensión del problema:} identificar el objetivo operativo, las decisiones controlables, los datos conocidos y las limitaciones físicas o normativas.
+  \item \textbf{Definición de conjuntos, parámetros y variables:} declarar índices, unidades y dominio de cada variable de decisión (siguiendo el contrato mínimo de notación).
+  \item \textbf{Construcción de la función objetivo:} expresar en una sola métrica lineal (minimizar costo o maximizar beneficio) el desempeño del sistema.
+  \item \textbf{Formulación de restricciones:} traducir cada límite de recurso, requerimiento mínimo, balance o cota de variedad en una igualdad o desigualdad lineal.
+  \item \textbf{Validación dimensional y de supuestos:} verificar que cada término sumado comparta unidades idénticas y que se cumplan proporcionalidad, aditividad y divisibilidad continua.
+  \item \textbf{Resolución reproducible en software:} implementar y contrastar la solución en \texttt{SciPy}, \texttt{Pyomo} (\texttt{HiGHS}) o \texttt{Google OR-Tools}.
+  \item \textbf{Interpretación y crítica del modelo:} auditar holguras, revisar si el óptimo resulta realista y añadir cotas o restricciones faltantes si la solución exhibe comportamientos indeseados (como dietas monótonas).
+\end{enumerate}
+
+\subsection{Linealización de restricciones de proporción en mezclas}
+
+En problemas de mezcla industrial o formulación química suelen aparecer requisitos de calidad promedio (como pureza mínima o humedad máxima). A primera vista, el cociente parece no lineal, pero admite una transformación algebraica exacta.
+
+\begin{proposicion}[Linealización exacta de razones de mezcla]
+\label{prop:mezcla}%
+Sean $y_1, \dots, y_n \geq 0$ las cantidades mezcladas con $\sum_{j=1}^{n} y_j > 0$, atributos unitarios $p_1, \dots, p_n \in \R$ y un umbral $\alpha \in \R$. Entonces:
+\[
+  \frac{\sum_{j=1}^{n} p_j y_j}{\sum_{j=1}^{n} y_j} \geq \alpha
+  \quad \Longleftrightarrow \quad
+  \sum_{j=1}^{n} (p_j - \alpha) y_j \geq 0.
+\]
+De forma análoga, el límite superior $\frac{\sum p_j y_j}{\sum y_j} \leq \beta$ equivale a $\sum_{j=1}^{n} (p_j - \beta) y_j \leq 0$.
+\end{proposicion}
+\begin{proof}
+Dado que el denominador $S = \sum_{j=1}^{n} y_j$ es estrictamente positivo, multiplicar ambos lados de la desigualdad por $S$ preserva su sentido: $\sum_{j=1}^{n} p_j y_j \geq \alpha \sum_{j=1}^{n} y_j$. Restando el término derecho y factorizando $y_j$ se obtiene $\sum_{j=1}^{n} (p_j - \alpha) y_j \geq 0$, que es una restricción lineal homogénea.
+\end{proof}
+
+\begin{ejemplo}[Problema de dieta nutritiva con cotas de variedad]
+\label{ej:dieta}%
+Un plan nutricional diario selecciona porciones de avena ($j=1$), lentejas ($j=2$), espinacas ($j=3$) y queso fresco ($j=4$). Los costos por porción son $c = (0.40, 0.55, 0.45, 0.90)$ dólares. La matriz nutricional registra proteína en gramos $(5, 9, 3, 11)$, fibra en gramos $(4, 8, 2, 0)$ y calcio en centenas de miligramos $(0.5, 0.4, 1.0, 2.5)$. Se exigen al menos $50$ gramos de proteína, $30$ gramos de fibra y $10$ centenas de miligramos de calcio.
+
+\bloqueNotacion
+  {$j \in \{1, 2, 3, 4\}$ (alimentos) e $i \in \{1, 2, 3\}$ (proteína, fibra y calcio).}
+  {Costos $c_j$ (dólares por porción), aportes $a_{ij}$ (unidades del nutriente $i$ por porción de $j$), requerimientos $b = (50, 30, 10)$ y cota máxima de variedad $u_j = 6$ porciones.}
+  {$x_j \geq 0$, número diario de porciones del alimento $j$ (variables continuas).}
+  {$\min_{x} \; z = \sum_{j=1}^{4} c_j x_j$ \quad (costo diario en dólares).}
+  {$\sum_{j=1}^{4} a_{ij} x_j \geq b_i$ para todo $i \in \{1, 2, 3\}$, y $0 \leq x_j \leq 6$ para todo $j \in \{1, 2, 3, 4\}$.}
+\end{ejemplo}
+
+Sin cota de variedad, el óptimo es $x^* = (0, 2.1028, 6.5888, 1.0280)$ con costo $5.0467$ dólares diarios, concentrando casi siete porciones en espinacas. Al imponer $x_j \leq 6$, la solución se reacomoda a $x^* = (0, 2.2500, 6.0000, 1.2400)$ con costo $5.0535$ dólares (un incremento marginal de apenas $0.0068$ dólares diarios para ganar variedad), como ilustra la Figura~\ref{fig:dieta}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\textwidth]{figuras/fig_02_dieta_variedad.pdf}
+\caption{Comparación del menú óptimo sin cota superior frente a un máximo de seis porciones diarias por alimento.}
+\label{fig:dieta}
+\end{figure}
+
+\begin{ejemplo}[Mezcla industrial de cien kilogramos]
+\label{ej:mezcla}%
+Se requiere producir exactamente $100$ kilogramos de una aleación o mezcla combinando tres materias primas ($j \in \{1, 2, 3\}$) con costos $c = (12, 8, 5)$ dólares por kilogramo, purezas $p = (0.95, 0.80, 0.60)$ y humedades $h = (0.02, 0.06, 0.10)$. La mezcla final debe cumplir al menos $85~\%$ de pureza promedio y a lo sumo $5~\%$ de humedad promedio.
+
+Aplicando la Proposición~\ref{prop:mezcla} con la restricción de lote total $y_1 + y_2 + y_3 = 100$:
+\[
+  \begin{aligned}
+    \min_{y \geq 0} \quad & 12 y_1 + 8 y_2 + 5 y_3 \\
+    \text{sujeto a} \quad & y_1 + y_2 + y_3 = 100, \\
+                          & 0.95 y_1 + 0.80 y_2 + 0.60 y_3 \geq 85, \\
+                          & 0.02 y_1 + 0.06 y_2 + 0.10 y_3 \leq 5.
+  \end{aligned}
+\]
+La solución óptima es $y^* = (33.3333, 66.6667, 0)$ kilogramos con costo $z^* = 933.3333$ dólares. La pureza queda exactamente en $85.00~\%$ (restricción activa) y la humedad resulta $4.67~\%$ (holgura de $0.33$ puntos porcentuales).
+\end{ejemplo}
+
+\section{Parte 2 · Escalamiento multi-índice y planeación multiperiodo (subtema 2.2)}
+
+Leonid Kantorovich demostró cómo la programación lineal permite coordinar decisiones acopladas a través de múltiples productos y periodos. Cuando un modelo crece en dimensiones, escribir manualmente cada matriz en \texttt{SciPy} resulta propenso a errores de indexación; los lenguajes algebraicos declarativos como \texttt{Pyomo} y \texttt{Google OR-Tools} expresan directamente sumatorias y familias de restricciones sobre conjuntos \cite{bynum_2021,ortools_2026}.
+
+\begin{ejemplo}[Producción e inventario de dos productos durante seis meses]
+\label{ej:multiperiodo}%
+Una planta regional fabrica dos productos ($p \in P = \{1, 2\}$) durante seis meses ($t \in T = \{1, \dots, 6\}$) sin inventario inicial ni final ($s_{p,0} = s_{p,6} = 0$). Los costos de producción son $c^{\mathrm{prod}} = (20, 30)$ dólares por unidad y los costos de mantenimiento en inventario son $c^{\mathrm{inv}} = (2, 3)$ dólares por unidad al mes. Las demandas mensuales y capacidades compartidas se listan en la Tabla~\ref{tab:datos_multi}.
+
+\bloqueNotacion
+  {Productos $p \in P = \{1, 2\}$ y meses $t \in T = \{1, 2, 3, 4, 5, 6\}$.}
+  {Demanda $d_{p,t}$ (unidades), capacidad agregada $K_t$ (unidades por mes), costo de producción $c_p^{\mathrm{prod}}$ y costo de almacenamiento $c_p^{\mathrm{inv}}$.}
+  {$x_{p,t} \geq 0$ (unidades fabricadas del producto $p$ en el mes $t$) y $s_{p,t} \geq 0$ (inventario al cierre del mes $t$), con $s_{p,0} = s_{p,6} = 0$.}
+  {$\min_{x, s} \; z = \sum_{p \in P} \sum_{t \in T} \bigl(c_p^{\mathrm{prod}} x_{p,t} + c_p^{\mathrm{inv}} s_{p,t}\bigr)$ \quad (dólares totales del semestre).}
+  {\[
+    \begin{aligned}
+      s_{p,t-1} + x_{p,t} - s_{p,t} &= d_{p,t} && \forall p \in P, \; \forall t \in T \quad (\text{balance de inventario}),\\
+      \sum_{p \in P} x_{p,t} &\leq K_t && \forall t \in T \quad (\text{capacidad mensual compartida}),\\
+      x_{p,t} \geq 0, \; s_{p,t} &\geq 0 && \forall p \in P, \; \forall t \in T, \qquad s_{p,0} = s_{p,6} = 0.
+    \end{aligned}
+  \]}
+\end{ejemplo}
+
+\begin{table}[H]
+\centering
+\caption{Demandas mensuales y capacidad compartida del modelo multiperiodo (unidades).}
+\label{tab:datos_multi}
+{\small
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+\textbf{Serie} & \textbf{Mes 1} & \textbf{Mes 2} & \textbf{Mes 3} & \textbf{Mes 4} & \textbf{Mes 5} & \textbf{Mes 6} \\
+\midrule
+Demanda Producto 1 ($d_{1,t}$) & 100 & 120 & 150 & 130 & 110 & 140 \\
+Demanda Producto 2 ($d_{2,t}$) & 80 & 90 & 110 & 100 & 120 & 90 \\
+Demanda combinada & 180 & 210 & 260 & 230 & 230 & 230 \\
+Capacidad mensual ($K_t$) & 220 & 220 & 230 & 240 & 230 & 240 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+En el mes 3 la demanda combinada ($260$ unidades) excede la capacidad mensual ($230$ unidades), por lo que la planta debe anticipar $30$ unidades durante los meses 1 y 2. Como almacenar el Producto 1 cuesta menos ($2$ frente a $3$ dólares por unidad al mes), el óptimo pre-produce exclusivamente Producto 1 ($x_1 = [120, 130, 120, 130, 110, 140]$ y $s_1 = [20, 30, 0, 0, 0, 0]$), logrando un costo total mínimo de $z^* = 32\,800.00$ dólares (Figura~\ref{fig:multi}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figuras/fig_02_plan_multiperiodo.pdf}
+\caption{Plan óptimo de producción apilada, capacidad mensual y acumulación de inventario del Producto 1 para absorber el pico del mes 3.}
+\label{fig:multi}
+\end{figure}
+
+El Listado 1 contrasta lo conciso y legible de escribir este modelo en \texttt{Pyomo} frente al empaquetamiento manual de una matriz de veinticuatro columnas en \texttt{SciPy}.
+
+\begin{lstlisting}[caption={Formulación declarativa multi-índice en \texttt{Pyomo} con \texttt{HiGHS}.},float=htb]
+from __future__ import annotations
+import pyomo.environ as pyo
+
+modelo = pyo.ConcreteModel()
+modelo.P = pyo.RangeSet(0, 1)
+modelo.T = pyo.RangeSet(0, 5)
+modelo.x = pyo.Var(modelo.P, modelo.T, domain=pyo.NonNegativeReals)
+modelo.s = pyo.Var(modelo.P, modelo.T, domain=pyo.NonNegativeReals)
+
+modelo.obj = pyo.Objective(
+    expr=sum(
+        costo_prod[p] * modelo.x[p, t] + costo_inv[p] * modelo.s[p, t]
+        for p in modelo.P for t in modelo.T
+    ),
+    sense=pyo.minimize,
+)
+def regla_balance(m: pyo.ConcreteModel, p: int, t: int):
+    inv_prev = m.s[p, t - 1] if t > 0 else 0.0
+    return inv_prev + m.x[p, t] - m.s[p, t] == demanda[p, t]
+
+modelo.balance = pyo.Constraint(modelo.P, modelo.T, rule=regla_balance)
+modelo.capacidad = pyo.Constraint(
+    modelo.T, rule=lambda m, t: sum(m.x[p, t] for p in m.P) <= capacidad[t]
+)
+modelo.s_final = pyo.Constraint(modelo.P, rule=lambda m, p: m.s[p, 5] == 0.0)
+pyo.SolverFactory("appsi_highs").solve(modelo)
+\end{lstlisting}
+
+\begin{comprobacion}[Aplicación a dieta, mezcla y planeación multiperiodo]
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Unidades:} en dieta, $(\text{dólares}/\text{porción})\cdot \text{porciones} = \text{dólares}$; en mezcla, $(\text{dólares}/\text{kilogramo})\cdot \text{kilogramos} = \text{dólares}$; en multiperiodo, producción, demanda, inventario y capacidad se expresan en unidades físicas consistentes.
+  \item \textbf{Holguras y balances:} en la dieta con cota de seis porciones, fibra y calcio resultan activas y proteína presenta excedente; en el plan multiperiodo, las doce ecuaciones de balance cierran con residuo cero y las capacidades de los meses 2 y 3 son activas (holgura cero).
+  \item \textbf{Coherencia económica:} en la mezcla, exigir mayor pureza mínima nunca reduce el costo óptimo (de $85~\%$ a $90~\%$ el costo sube de $933.33$ a $1\,066.67$ dólares). En el modelo multiperiodo, la suma total producida de cada producto coincide exactamente con su demanda acumulada ($750$ y $590$ unidades) porque no conviene mantener sobrantes al cierre del mes 6.
+\end{enumerate}
+\end{comprobacion}
+
+\begin{errorfrecuente}[Errores típicos de modelación en el Tema 2]
+\begin{itemize}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Dejar razones no lineales sin despejar:} escribir $\sum p_j y_j / \sum y_j \geq \alpha$ impide usar un solucionador lineal; multiplique por el total positivo según la Proposición~\ref{prop:mezcla}.
+  \item \textbf{Equivocar el signo del inventario en el balance:} la ecuación correcta es inventario entrante más producción menos inventario saliente igual a demanda ($s_{p,t-1} + x_{p,t} - s_{p,t} = d_{p,t}$).
+  \item \textbf{Desfases de índice en $t=0$ o $t=T$:} omitir explícitamente $s_{p,0} = 0$ o $s_{p,T} = 0$ crea producción fantasma o deja inventarios atrapados innecesarios.
+  \item \textbf{Omitir el paso 7 (crítica del óptimo):} no añadir cotas realistas de variedad o seguridad produce planes teóricamente óptimos pero operativamente frágiles.
+\end{itemize}
+\end{errorfrecuente}
+
+\section{Ejercicios graduados de autoestudio}
+
+\textbf{Nivel 1 · Comprensión y rigor}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt]
+  \item \textbf{Linealización de razón con denominador variable.} Una refinería combina tres corrientes $y_1, y_2, y_3 \geq 0$ con índice de octanaje $(98, 90, 84)$ y desea obtener una mezcla total variable entre $50$ y $120$ toneladas con octanaje promedio mínimo de $91$. Escriba las restricciones lineales equivalentes sin dividir entre variables.
+  \item \textbf{Conservación de masa en el horizonte.} Demuestre que al sumar las ecuaciones $s_{p,t-1} + x_{p,t} - s_{p,t} = d_{p,t}$ sobre $t = 1, \dots, T$ con $s_{p,0} = s_{p,T} = 0$ se obtiene necesariamente $\sum_{t=1}^{T} x_{p,t} = \sum_{t=1}^{T} d_{p,t}$.
+\end{enumerate}
+
+\textbf{Nivel 2 · Modelación desde enunciado}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Asignación de presupuesto publicitario multiperiodo.} Una organización planifica tres campañas ($k \in \{1, 2, 3\}$) durante cuatro trimestres ($t \in \{1, \dots, 4\}$). Cada campaña tiene un retorno $r_{k,t}$ por peso invertido, un presupuesto trimestral agregado $B_t$, un techo anual por campaña $U_k$ y un requisito de suavizado: la inversión total del trimestre $t$ no puede diferir en más de $20~\%$ del trimestre anterior ($0.8 \sum_k x_{k,t-1} \leq \sum_k x_{k,t} \leq 1.2 \sum_k x_{k,t-1}$ para $t \geq 2$). Formule el modelo lineal completo bajo el contrato mínimo de notación.
+  \item \textbf{Mezcla con pérdida de proceso.} Retome el Ejemplo~\ref{ej:mezcla} (cien kilogramos finales), pero suponga que la materia prima $3$ pierde $10~\%$ de su masa en evaporación (cada kilogramo comprado aporta solo $0.9$ kilogramos al producto terminado). Indique cómo se modifica la restricción de balance de masa total.
+\end{enumerate}
+
+\textbf{Nivel 3 · Cómputo e interpretación económica (verificar en Colab)}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Variedad estricta en la dieta.} En el Ejemplo~\ref{ej:dieta}, reduzca la cota máxima por alimento de $6$ a $4$ porciones diarias ($0 \leq x_j \leq 4$). Obtenga el nuevo menú óptimo y el sobrecosto respecto a la cota de $6$ porciones.
+  \item \textbf{Mezcla más exigente.} En el Ejemplo~\ref{ej:mezcla}, eleve la pureza mínima de $85~\%$ a $90~\%$. Calcule la nueva composición $y^*$ y el costo total.
+  \item \textbf{Costo de almacenamiento e inventario de seguridad.} En el modelo multiperiodo del Ejemplo~\ref{ej:multiperiodo}:
+  \begin{enumerate}[label=(\alph*),itemsep=2pt]
+    \item Si el costo mensual de almacenar Producto 1 sube de $2$ a $4$ dólares por unidad, ¿qué producto conviene pre-producir y cuál es el nuevo costo total?
+    \item Con los costos originales, compare el efecto de exigir $s_{1,2} \geq 10$ frente a exigir $s_{1,4} \geq 10$.
+  \end{enumerate}
+\end{enumerate}
+
+\newpage
+\section*{Soluciones comentadas}
+\addcontentsline{toc}{section}{Soluciones comentadas}
+
+\begin{enumerate}[leftmargin=18pt,itemsep=6pt]
+  \item \textbf{Linealización de razón con denominador variable.} Como el total $y_1 + y_2 + y_3$ está acotado inferiormente por $50 > 0$, la Proposición~\ref{prop:mezcla} aplica directamente:
+  \[
+    7 y_1 - y_2 - 7 y_3 \geq 0, \qquad 50 \leq y_1 + y_2 + y_3 \leq 120, \qquad y_1, y_2, y_3 \geq 0.
+  \]
+
+  \item \textbf{Conservación de masa (suma telescópica).} Al sumar sobre $t = 1, \dots, T$:
+  \[
+    \sum_{t=1}^{T} x_{p,t} + \sum_{t=1}^{T} (s_{p,t-1} - s_{p,t}) = \sum_{t=1}^{T} d_{p,t}.
+  \]
+  Los términos de inventario se cancelan por parejas (suma telescópica), dejando $s_{p,0} - s_{p,T} = 0 - 0 = 0$. Por tanto $\sum_{t=1}^{T} x_{p,t} = \sum_{t=1}^{T} d_{p,t}$.
+
+  \item \textbf{Presupuesto publicitario multiperiodo.}
+  \bloqueNotacion
+    {Campañas $k \in K = \{1, 2, 3\}$ y trimestres $t \in T = \{1, 2, 3, 4\}$.}
+    {Retornos $r_{k,t}$, presupuestos trimestrales $B_t$ y techos anuales $U_k$.}
+    {$x_{k,t} \geq 0$, presupuesto asignado a la campaña $k$ en el trimestre $t$.}
+    {$\max_{x} \; z = \sum_{k \in K} \sum_{t \in T} r_{k,t} x_{k,t}$.}
+    {$\sum_{k \in K} x_{k,t} \leq B_t$ ($\forall t \in T$); $\sum_{t \in T} x_{k,t} \leq U_k$ ($\forall k \in K$); y para todo $t \in \{2, 3, 4\}$: $\sum_{k \in K} x_{k,t} - 0.8 \sum_{k \in K} x_{k,t-1} \geq 0$ y $\sum_{k \in K} x_{k,t} - 1.2 \sum_{k \in K} x_{k,t-1} \leq 0$.}
+
+  \item \textbf{Mezcla con pérdida de proceso.} Si $y_3$ denota los kilogramos comprados de la materia prima $3$, su aporte neto al producto terminado es $0.9 y_3$. La restricción de masa pasa a ser $y_1 + y_2 + 0.9 y_3 = 100$ (y los atributos de pureza y humedad se ponderan sobre los kilogramos efectivos $y_1, y_2, 0.9 y_3$).
+
+  \item \textbf{Variedad estricta en la dieta ($0 \leq x_j \leq 4$).} El nuevo óptimo es $x^* = (0, 2.7500, 4.0000, 1.9600)$ porciones diarias con costo $z^* = 5.0765$ dólares. El sobrecosto respecto a la cota de $6$ porciones es $5.0765 - 5.0535 = 0.0230$ dólares diarios (menos de tres centavos al día).
+
+  \item \textbf{Mezcla industrial con pureza mínima de $90~\%$.} La solución óptima es $y^* = (66.6667, 33.3333, 0)$ kilogramos con costo $z^* = 1\,066.6667$ dólares (incremento de $133.3333$ dólares respecto al caso de $85~\%$), con pureza activa en $90.00~\%$ y humedad en $3.33~\%$.
+
+  \item \textbf{Costo de almacenamiento e inventario de seguridad.}
+  \begin{enumerate}[label=(\alph*),itemsep=2pt]
+    \item Al subir $c_1^{\mathrm{inv}}$ a $4$ dólares, almacenar Producto 2 ($3$ dólares) se vuelve más barato que almacenar Producto 1 ($4$ dólares). La planta pre-produce Producto 2 con $s_2 = [20, 30, 0, 0, 0, 0]$, $s_1 = [0, 0, 0, 0, 0, 0]$ y costo total $z^* = 32\,850.00$ dólares (solo $50$ dólares más: $20 \times 1 + 30 \times 1$).
+    \item Con costos originales, el plan base ya satisface $s_{1,2} = 30 \geq 10$, por lo que esa restricción es inactiva y el costo permanece en $32\,800.00$ dólares. En cambio, exigir $s_{1,4} \geq 10$ fuerza a producir $10$ unidades extra del Producto 1 en el mes 4 para consumirlas en el mes 5, añadiendo $10 \times 2 = 20$ dólares de almacenamiento: $z^* = 32\,820.00$ dólares.
+  \end{enumerate}
+\end{enumerate}
+
+\section*{Lista de verificación de dominio}
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item[$\square$] Puedo enumerar y aplicar los siete pasos de modelación sobre un enunciado nuevo.
+  \item[$\square$] Sé linealizar una restricción de calidad promedio sin dividir variables entre variables.
+  \item[$\square$] Escribo correctamente el balance de inventario multiperiodo con condiciones de borde $s_{p,0}$ y $s_{p,T}$.
+  \item[$\square$] Ejecuté \texttt{practica\_02\_modelacion\_de\_problemas\_lineales.ipynb} en Google Colab y aprobé los tres ejercicios con \texttt{assert}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{../comun/referencias}
+
+\end{document}

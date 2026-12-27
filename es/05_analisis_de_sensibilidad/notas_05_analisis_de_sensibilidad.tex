@@ -1,0 +1,201 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{../comun/autoestudio}
+
+\configurarEncabezado{Módulo 05 · Tema 5: Análisis de sensibilidad}
+
+\begin{document}
+
+\tituloModulo
+  {Módulo 05 · Tema 5 (subtemas 5.1 a 5.6)}
+  {Análisis de sensibilidad: costos reducidos, rangos y precios sombra}
+  {Unidad de formación MA2001B · Puente con álgebra lineal (MA1036) · Tiempo estimado de autoestudio: 3 horas}
+
+\begin{cajapodcast}[Recurso audiovisual y práctica en Google Colab]
+  \begin{itemize}[leftmargin=14pt,itemsep=2pt,topsep=2pt]
+    \item \textbf{Episodio complementario:} \enlaceEpisodio{08} (invitado histórico: \invitadoEpisodio{08}), de \nombreSeriePodcast, producido por \atribucionPodcast.
+    \item \textbf{Cuaderno de práctica autónoma:} abra \texttt{practica\_05\_analisis\_de\_\allowbreak sensibilidad.ipynb} en Google Colab para extraer duales en tres solucionadores, calcular rangos exactos con $B^{-1}$ y validar con \texttt{assert}.
+  \end{itemize}
+\end{cajapodcast}
+
+\section{Objetivos de aprendizaje}
+
+Al concluir este módulo, la persona estudiante será capaz de:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item Interpretar geométricamente el efecto de variar un coeficiente objetivo o un lado derecho (\texttt{5.1}).
+  \item Calcular con $B^{-1}$ el intervalo donde una base óptima conserva factibilidad primal y optimalidad dual (\texttt{5.2} y \texttt{5.4}).
+  \item Interpretar costos reducidos y precios sombra en unidades económicas correctas (\texttt{5.3} y \texttt{5.5}).
+  \item Aplicar sin errores la convención de signos de los precios duales en \texttt{SciPy}, \texttt{Pyomo} y \texttt{Google OR-Tools} (\texttt{5.6}).
+\end{enumerate}
+
+\section{Derivación matricial de la sensibilidad (subtemas 5.1 a 5.5)}
+
+Tjalling Koopmans destacó que el verdadero valor económico de la programación lineal no reside únicamente en la asignación óptima $x^*$, sino en la información marginal que revela cuánto vale relajar un recurso escaso \cite{winston_2003,bertsimas_1997}. A partir de una base óptima $B \in \R^{m \times m}$ del problema en forma estándar ($\max c^\top x$ sujeto a $Ax = b, x \geq 0$), las dos condiciones que certifican que la misma base $B$ sigue siendo óptima son:
+
+\begin{equation}\label{eq:cond_base}
+  \underbrace{B^{-1} b \geq 0}_{\text{factibilidad primal}}
+  \qquad \text{y} \qquad
+  \underbrace{c_B^\top B^{-1} N - c_N^\top \geq 0}_{\text{optimalidad dual}}.
+\end{equation}
+
+\begin{itemize}[leftmargin=16pt,itemsep=3pt]
+  \item \textbf{Rango del lado derecho (\texttt{5.4}):} si $b_i$ cambia a $b_i + \Delta b_i$, los nuevos valores básicos son $\bar{b} + (B^{-1})_{\cdot i} \Delta b_i$. La base permanece factible mientras cada componente sea no negativa, es decir,
+  \[
+    \bar{b}_r + (B^{-1})_{ri}\,\Delta b_i \geq 0 \qquad \forall r \in \{1, \dots, m\}.
+  \]
+  \item \textbf{Precios sombra (\texttt{5.5}):} dentro de ese intervalo de base vigente, el valor óptimo es $z^*(b + \Delta b) = c_B^\top B^{-1} (b + \Delta b) = z^* + y^\top \Delta b$, donde $y^\top = c_B^\top B^{-1}$. Así, $y_i = \partial z^* / \partial b_i$ mide exactamente el cambio marginal en el objetivo por unidad adicional de $b_i$.
+  \item \textbf{Rango en coeficientes objetivo (\texttt{5.2}) y costos reducidos (\texttt{5.3}):} para una variable \emph{no básica} $x_j$, su costo reducido es $\bar{c}_j = c_j - c_B^\top B^{-1} a_j \leq 0$ (en maximización); su magnitud indica cuánto debería mejorar su ganancia unitaria antes de entrar a la base. Para una variable \emph{básica} $x_k$ (en la posición $r$ de $c_B$), cambiar $c_k$ a $c_k + \Delta c_k$ modifica la condición dual a $(y^\top N - c_N^\top) + \Delta c_k (B^{-1} N)_{r,\cdot} \geq 0$.
+\end{itemize}
+
+\begin{ejemplo}[Ampliación de capacidad en una micro-red eléctrica]
+\label{ej:microred}%
+Maximizar el ingreso diario $z = 30 x_1 + 50 x_2$ (dólares) sujeto a capacidad de Planta 1 ($x_1 \leq 40$), Planta 2 ($2 x_2 \leq 120$) y red compartida ($3 x_1 + 2 x_2 \leq 180$), con $x_1, x_2 \geq 0$.
+\end{ejemplo}
+
+En el óptimo, las variables básicas son $(s_1, x_2, x_1)$ con matriz básica $B$, su inversa y sus valores:
+\[
+  B = \begin{bmatrix} 1 & 0 & 1 \\ 0 & 2 & 0 \\ 0 & 2 & 3 \end{bmatrix},
+  \qquad
+  B^{-1} = \begin{bmatrix} 1 & 1/3 & -1/3 \\ 0 & 1/2 & 0 \\ 0 & -1/3 & 1/3 \end{bmatrix},
+  \qquad
+  x_B = B^{-1} b = \begin{bmatrix} 20 \\ 60 \\ 20 \end{bmatrix}.
+\]
+El ingreso óptimo es $z^* = 30(20) + 50(60) = 3\,600$ dólares. Los precios sombra son $y^\top = (0, 50, 30) B^{-1} = (0, 15, 10)$. Sustituyendo en~\eqref{eq:cond_base} se obtienen los rangos exactos:
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item $b_1 \in [20, +\infty)$ (Planta 1 tiene holgura $s_1 = 20$; precio sombra $y_1 = 0$).
+  \item $b_2 \in [60, 180]$ (Planta 2: cada unidad extra añade $y_2 = 15$ dólares).
+  \item $b_3 \in [120, 240]$ (Red compartida: cada unidad extra añade $y_3 = 10$ dólares).
+  \item $c_1 \in [0, 75]$ y $c_2 \in [20, +\infty)$ (mientras $c_1$ y $c_2$ no salgan de estos intervalos, $(20, 60)$ sigue siendo óptimo).
+\end{itemize}
+
+Las Figuras~\ref{fig:sens_rhs} y~\ref{fig:valor_b3} ilustran el desplazamiento geométrico al subir $b_3$ de $180$ a $190$ y la concavidad por tramos de $z^*(b_3)$ a lo largo de $[0, 300]$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figuras/fig_05_sensibilidad_rhs.pdf}
+\caption{Efecto de ampliar la red compartida de $180$ a $190$ unidades: el óptimo se mueve de $(20, 60)$ a $(70/3, 60)$ e incrementa el ingreso exactamente en $10 \times 10 = 100$ dólares.}
+\label{fig:sens_rhs}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figuras/fig_05_funcion_valor_b3.pdf}
+\caption{La función de valor óptimo $z^*(b_3)$ es lineal con pendiente $y_3 = 10$ dentro de $[120, 240]$ y se aplana en $b_3 = 240$ porque Planta 1 alcanza su tope ($x_1 = 40$).}
+\label{fig:valor_b3}
+\end{figure}
+
+\section{Subtema 5.6: Convención de signos en teoría y en Python}
+
+Una fuente frecuente de errores es leer los valores marginales del software sin confirmar su convención de signo \cite{bynum_2021,virtanen_2020,ortools_2026}. La Tabla~\ref{tab:signos_duales} resume la regla exacta para maximización y minimización.
+
+\begin{table}[H]
+\centering
+\caption{Signos económicos esperados de los precios duales $y_i = \partial z^* / \partial b_i$ y convención de salida en Python.}
+\label{tab:signos_duales}
+{\small
+\begin{tabularx}{\textwidth}{@{}c c c >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Objetivo} & \textbf{Restricción} & \textbf{Signo de $y_i$} & \textbf{Lectura económica y nota de software} \\
+\midrule
+Maximización & $a_i^\top x \leq b_i$ & $y_i \geq 0$ & Más recurso nunca reduce $z^*$. En \texttt{SciPy} (minimizando $-z$) reporta $-y_i \leq 0$. \\
+Maximización & $a_i^\top x \geq b_i$ & $y_i \leq 0$ & Exigir un piso mayor nunca aumenta $z^*$. En \texttt{Pyomo} y \texttt{OR-Tools} verificar sentido. \\
+Minimización & $a_i^\top x \leq b_i$ & $y_i \leq 0$ & Relajar un techo nunca aumenta el costo mínimo. \\
+Minimización & $a_i^\top x \geq b_i$ & $y_i \geq 0$ & Exigir más demanda nunca reduce el costo mínimo. \\
+Cualquiera & $a_i^\top x = b_i$ & $y_i \in \R$ & Puede tomar cualquier signo según qué dirección relaje el óptimo. \\
+\bottomrule
+\end{tabularx}
+}
+\end{table}
+
+\begin{lstlisting}[caption={Extracción del precio sombra con sufijo dual en \texttt{Pyomo} (\texttt{HiGHS}).},float=htb]
+from __future__ import annotations
+import pyomo.environ as pyo
+
+m = pyo.ConcreteModel()
+m.x1 = pyo.Var(domain=pyo.NonNegativeReals)
+m.x2 = pyo.Var(domain=pyo.NonNegativeReals)
+m.obj = pyo.Objective(expr=30.0 * m.x1 + 50.0 * m.x2, sense=pyo.maximize)
+m.c1 = pyo.Constraint(expr=m.x1 <= 40.0)
+m.c2 = pyo.Constraint(expr=2.0 * m.x2 <= 120.0)
+m.c3 = pyo.Constraint(expr=3.0 * m.x1 + 2.0 * m.x2 <= 180.0)
+m.dual = pyo.Suffix(direction=pyo.Suffix.IMPORT)
+pyo.SolverFactory("appsi_highs").solve(m)
+precios = [float(m.dual[c]) for c in (m.c1, m.c2, m.c3)]  # [0.0, 15.0, 10.0]
+\end{lstlisting}
+
+\begin{comprobacion}[Aplicación a la micro-red eléctrica]
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Unidades:} $y_2 = 15$ dólares por unidad adicional de $b_2$ y $y_3 = 10$ dólares por unidad adicional de $b_3$.
+  \item \textbf{Holguras:} $s = (20, 0, 0)$; únicamente Planta 1 tiene holgura positiva y su precio sombra es cero (holgura complementaria).
+  \item \textbf{Comprobación de valor:} $b^\top y = 40(0) + 120(15) + 180(10) = 1\,800 + 1\,800 = 3\,600 = z^*$.
+\end{enumerate}
+\end{comprobacion}
+
+\begin{errorfrecuente}[Errores frecuentes en análisis de sensibilidad]
+\begin{itemize}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Extrapolar un precio sombra fuera de su rango:} afirmar que subir $b_3$ de $180$ a $260$ añadirá $80 \times 10 = 800$ dólares es falso; pasado $b_3 = 240$ el valor se estanca en $4\,200$ ($+600$).
+  \item \textbf{Aplicar cambios simultáneos como si fueran individuales:} si se mueven $b_2$ y $b_3$ a la vez, debe evaluarse $B^{-1}(b + \Delta b) \geq 0$ (o reoptimizar en Python), no leer sus rangos aislados.
+  \item \textbf{Olvidar el signo negativo en \texttt{SciPy} para maximización:} al pasar $-c$ a \texttt{linprog}, el precio sombra económico es \texttt{-res.ineqlin.marginals}.
+\end{itemize}
+\end{errorfrecuente}
+
+\section{Ejercicios graduados de autoestudio}
+
+\textbf{Nivel 1 · Comprensión y rigor}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt]
+  \item \textbf{Concavidad de $z^*(b)$.} Explique por qué en un problema de maximización con restricciones $\leq$, los precios sombra son no crecientes a medida que aumenta el recurso $b_i$ (ley de rendimientos marginales decrecientes).
+  \item \textbf{Lectura de costos reducidos.} Si una nueva variable de decisión no básica $x_3$ se vende a $25$ dólares por unidad y requiere $(0, 1, 1)$ unidades de las tres restricciones del Ejemplo~\ref{ej:microred}, ¿conviene producirla? Calcule su costo reducido.
+\end{enumerate}
+
+\textbf{Nivel 2 · Derivación algebraica}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Verificación del rango de $b_2$.} A partir de $B^{-1}$ y $x_B = (20, 60, 20)^\top$ del Ejemplo~\ref{ej:microred}, derive explícitamente el intervalo $b_2 \in [60, 180]$.
+  \item \textbf{Verificación del rango de $c_1$.} Utilizando $B^{-1} N = \bigl[\begin{smallmatrix}1/3 & -1/3\\ 1/2 & 0\\ -1/3 & 1/3\end{smallmatrix}\bigr]$ y $y^\top N = (15, 10)$, demuestre algebraicamente que $c_1 \in [0, 75]$.
+\end{enumerate}
+
+\textbf{Nivel 3 · Cómputo e interpretación (verificar en Colab)}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Ampliación de Planta 2.} En el Ejemplo~\ref{ej:microred}, incremente $b_2$ de $120$ a $130$. Verifique que el incremento en $z^*$ es exactamente $150$ dólares y reporte el nuevo $(x_1^*, x_2^*)$.
+  \item \textbf{Salto de vértice por $c_1$ y saturación por $b_3$.} Evalúe el Ejemplo~\ref{ej:microred} para $c_1 = 70$, $c_1 = 75$ y $c_1 = 80$; además evalúe $b_3 = 260$ (fuera del rango $[120, 240]$) y compare la predicción lineal ingenua frente al valor óptimo real.
+\end{enumerate}
+
+\newpage
+\section*{Soluciones comentadas}
+\addcontentsline{toc}{section}{Soluciones comentadas}
+
+\begin{enumerate}[leftmargin=18pt,itemsep=6pt]
+  \item \textbf{Rendimientos marginales decrecientes.} Al aumentar $b_i$, la región factible se expande y entran en juego nuevos cuellos de botella. Cada vez que cambia la base óptima hacia una nueva arista limitante, la pendiente $y_i = \partial z^* / \partial b_i$ únicamente puede mantenerse igual o disminuir, produciendo una función $z^*(b_i)$ cóncava por tramos (como en la Figura~\ref{fig:valor_b3}).
+
+  \item \textbf{Nueva variable no básica $x_3$.} El costo de oportunidad de los recursos consumidos por una unidad de $x_3$ es $y^\top a_3 = 0(0) + 15(1) + 10(1) = 25$ dólares. Su costo reducido en maximización es $c_3 - y^\top a_3 = 25 - 25 = 0$: produce un empate (óptimos alternativos) sin aumentar ni disminuir $z^*$. Solo convendría estrictamente si su ingreso superara $25$ dólares.
+
+  \item \textbf{Derivación de $b_2 \in [60, 180]$.} La segunda columna de $B^{-1}$ es $(1/3, 1/2, -1/3)^\top$. Exigir $x_B + \Delta b_2 (B^{-1})_{\cdot 2} \geq 0$ produce:
+  \[
+    20 + \tfrac{1}{3} \Delta b_2 \geq 0 \;\Rightarrow\; \Delta b_2 \geq -60, \qquad
+    60 + \tfrac{1}{2} \Delta b_2 \geq 0 \;\Rightarrow\; \Delta b_2 \geq -120, \qquad
+    20 - \tfrac{1}{3} \Delta b_2 \geq 0 \;\Rightarrow\; \Delta b_2 \leq 60.
+  \]
+  La intersección es $-60 \leq \Delta b_2 \leq 60$, es decir, $b_2 \in [60, 180]$.
+
+  \item \textbf{Derivación de $c_1 \in [0, 75]$.} Como $x_1$ es la tercera variable básica, su fila en $B^{-1} N$ es $(-1/3, 1/3)$. Exigir $(15, 10) + \Delta c_1 (-1/3, 1/3) \geq (0, 0)$ entrega:
+  \[
+    15 - \tfrac{1}{3}\Delta c_1 \geq 0 \;\Rightarrow\; \Delta c_1 \leq 45, \qquad
+    10 + \tfrac{1}{3}\Delta c_1 \geq 0 \;\Rightarrow\; \Delta c_1 \geq -30.
+  \]
+  Sumando $c_1 = 30$ se obtiene $c_1 \in [0, 75]$.
+
+  \item \textbf{Ampliación $b_2 = 130$.} Dado que $\Delta b_2 = 10$ cae dentro de $[-60, 60]$, el nuevo óptimo es $x_B' = (20 + 10/3, 60 + 5, 20 - 10/3)^\top = (70/3, 65, 50/3)^\top$, es decir $(x_1^*, x_2^*) = (16.6667, 65)$ con $z^* = 3\,750$ dólares ($\Delta z = +150 = 15 \times 10$).
+
+  \item \textbf{Barrido de $c_1$ y saturación en $b_3 = 260$.} Para $c_1 = 70$, el óptimo permanece en $(20, 60)$ con $z^* = 4\,400$. En el umbral $c_1 = 75$ hay empate con $(40, 30)$ ($z^* = 4\,500$). En $c_1 = 80$, el óptimo salta a $(40, 30)$ con $z^* = 4\,700$. Para $b_3 = 260$, la predicción lineal ingenua diría $3\,600 + 80(10) = 4\,400$, pero en realidad Planta 1 satura en $b_3 = 240$ y el verdadero óptimo es $(40, 60)$ con $z^* = 4\,200$ dólares.
+\end{enumerate}
+
+\section*{Lista de verificación de dominio}
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item[$\square$] Calculo los intervalos de validez de $b_i$ y $c_j$ a partir de $B^{-1}$.
+  \item[$\square$] Interpreto correctamente el signo de los precios duales en \texttt{SciPy}, \texttt{Pyomo} y \texttt{Google OR-Tools}.
+  \item[$\square$] Identifico cuándo un cambio de lado derecho excede el rango de la base vigente.
+  \item[$\square$] Ejecuté \texttt{practica\_05\_analisis\_de\_sensibilidad.ipynb} en Google Colab y aprobé los tres ejercicios con \texttt{assert}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{../comun/referencias}
+
+\end{document}

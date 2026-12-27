@@ -1,0 +1,193 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{../comun/autoestudio}
+
+\configurarEncabezado{Módulo 09 · Tema 9: Programación entera}
+
+\begin{document}
+
+\tituloModulo
+  {Módulo 09 · Tema 9 (subtemas 9.1 a 9.3)}
+  {Programación entera, planos cortantes y ramificación y acotamiento}
+  {Unidad de formación MA2001B · Decisiones discretas y enteras mixtas · Tiempo estimado de autoestudio: 4.5 horas}
+
+\begin{cajapodcast}[Recursos audiovisuales y práctica en Google Colab]
+  \begin{itemize}[leftmargin=14pt,itemsep=2pt,topsep=2pt]
+    \item \textbf{Parte 1 (subtemas 9.1 y 9.2):} \enlaceEpisodio{14} (invitado histórico: \invitadoEpisodio{14}).
+    \item \textbf{Parte 2 (subtema 9.3):} \enlaceEpisodio{15} (invitada histórica: \invitadoEpisodio{15}).
+    \item \textbf{Serie:} \nombreSeriePodcast, producido por \atribucionPodcast.
+    \item \textbf{Cuaderno de práctica autónoma:} abra \texttt{practica\_09\_programacion\_\allowbreak entera.ipynb} en Google Colab para modelar problemas binarios y enteros mixtos con \texttt{SciPy} (\texttt{milp}), \texttt{Pyomo} (\texttt{appsi\_highs}) y \texttt{Google OR-Tools} (\texttt{CBC}), e inspeccionar la brecha de relajación y las ramas del árbol.
+  \end{itemize}
+\end{cajapodcast}
+
+\section{Objetivos de aprendizaje}
+
+Al finalizar este módulo, la persona estudiante será capaz de:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item Formular decisiones binarias y enteras mixtas, incluyendo restricciones lógicas y acoplamientos de costo fijo con constantes gran-M ajustadas (\texttt{9.1}).
+  \item Distinguir la relajación lineal del problema entero, calcular la brecha de integralidad y justificar la validez de un plano cortante de Chvátal--Gomory (\texttt{9.2}).
+  \item Explicar y trazar el algoritmo de ramificación y acotamiento de Land y Doig aplicando sus tres reglas de poda (\texttt{9.3}).
+  \item Contrastar soluciones heurísticas frente al óptimo exacto reportado por solucionadores modernos de programación entera mixta.
+\end{enumerate}
+
+\section{Parte 1 · Formulación entera y planos cortantes (subtemas 9.1 y 9.2)}
+
+Cuando las decisiones involucran elegir proyectos completos, abrir o cerrar instalaciones o despachar vehículos indivisibles, la hipótesis de divisibilidad de la programación lineal falla. La \textbf{programación entera mixta} incorpora variables restringidas a $\Z$ o a $\{0, 1\}$, combinándolas con flujos continuos \cite{wolsey_1998,winston_2003}.
+
+\subsection{Variables binarias y restricciones lógicas fundamentales}
+
+Sean $x_i \in \{0, 1\}$ decisiones binarias (por ejemplo, $x_i = 1$ si se aprueba el proyecto $i$ y $0$ en caso contrario). Las reglas lógicas más frecuentes se expresan linealmente así:
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item \textbf{Dependencia (condicional):} ``solo ejecutar $1$ si se aprueba $0$'' $\iff x_1 \leq x_0$.
+  \item \textbf{Exclusión mutua:} ``a lo sumo uno de los proyectos $2$ y $3$'' $\iff x_2 + x_3 \leq 1$.
+  \item \textbf{Cardinalidad:} ``abrir exactamente $k$ centros'' $\iff \sum_{i} y_i = k$.
+  \item \textbf{Activación por costo fijo (gran-M ajustada):} si enviar flujo $x_{ij} \geq 0$ desde un centro $i$ requiere abrirlo ($y_i = 1$), imponemos $\sum_j x_{ij} \leq M_i y_i$. Nunca use un número arbitrariamente gigante como $10^9$: el valor más estrecho y numéricamente sano es la propia capacidad física $M_i = \mathrm{cap}_i$, pues produce una relajación lineal mucho más fuerte \cite{wolsey_1998}.
+\end{itemize}
+
+\begin{ejemplo}[Caso A: selección binaria de cinco proyectos]
+\label{ej:caso_a_mochila}%
+Cinco proyectos tienen beneficios $v = (14, 12, 9, 11, 7)$, costos $a = (5, 4, 4, 5, 3)$, presupuesto máximo $B = 12$ y la dependencia lógica $x_1 \leq x_0$ (índice base $0$, es decir, el segundo proyecto exige aprobar el primero):
+\[
+  \max \; 14 x_0 + 12 x_1 + 9 x_2 + 11 x_3 + 7 x_4 \quad \text{sujeto a} \quad
+  5 x_0 + 4 x_1 + 4 x_2 + 5 x_3 + 3 x_4 \leq 12, \;\; x_1 \leq x_0, \;\; x_i \in \{0, 1\}.
+\]
+Con $B = 12$, la relajación lineal ($0 \leq x_i \leq 1$) y el óptimo entero coinciden en $x^* = (1, 1, 0, 0, 1)$ con beneficio $33$. En cambio, al reducir el presupuesto a $B = 10$, la relajación lineal devuelve una solución fraccionaria $x_{\PL} = (1, 1, 0, 0, 1/3)$ con $z_{\PL} = 28.3333$, mientras que el óptimo binario exacto es $x^* = (1, 1, 0, 0, 0)$ con $z^* = 26$ (no se puede redondear $1/3$ hacia arriba porque $5 + 4 + 3 = 12 > 10$).
+\end{ejemplo}
+
+\subsection{Relajación lineal, envolvente convexa y planos cortantes}
+
+Al sustituir $x \in \Z^n$ por la condición continua correspondiente (por ejemplo, $0 \leq x_i \leq 1$ para binarias) se obtiene la \textbf{relajación lineal}. En problemas de maximización, $z_{\PL} \geq z_{\PEM}^*$; en problemas de minimización, $z_{\PL} \leq z_{\PEM}^*$. La \textbf{brecha de relajación lineal} (en minimización) se mide habitualmente como
+\[
+  \text{Brecha} = \frac{z_{\PEM}^* - z_{\PL}}{z_{\PEM}^*} \times 100~\%.
+\]
+Idealmente, quisiéramos optimizar sobre la \emph{envolvente convexa} $\conv(S \cap \Z^n)$ de los puntos enteros factibles, cuyos vértices son todos enteros. El método de \textbf{planos cortantes} (desarrollado por Ralph Gomory y ampliado por Egon Balas para problemas disyuntivos) añade desigualdades lineales \emph{válidas}: cada corte elimina la solución fraccionaria actual de la relajación lineal sin descartar ningún punto entero factible.
+
+\textbf{Corte de Chvátal--Gomory:} si una desigualdad válida con coeficientes enteros no negativos en las variables satisface $\sum_j a_j x_j \leq b$ con $a_j \in \Z$ y $x_j \in \Z$, entonces el lado izquierdo $\sum_j a_j x_j$ es necesariamente un número entero; por tanto, también se cumple
+\[
+  \sum_{j} a_j x_j \leq \lfloor b \rfloor.
+\]
+
+\begin{ejemplo}[Caso B: corte válido en dos variables enteras]
+\label{ej:caso_b_corte}%
+Considere $\max \; z = 5 x_1 + 4 x_2$ sujeto a $x_1 + x_2 \leq 5.5$ y $9 x_1 + 5 x_2 \leq 40$, con $x_1, x_2 \in \Z_{\geq 0}$.
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item \textbf{Relajación lineal inicial:} óptimo en $(3.125, 2.375)$ con $z_{\PL} = 25.125$.
+  \item \textbf{Corte de Chvátal--Gomory:} como $x_1, x_2 \in \Z$, redondeamos $5.5$ hacia abajo para obtener $x_1 + x_2 \leq 5$. El nuevo óptimo relajado cae a $(3.75, 1.25)$ con $z = 23.75$, acercando la cota superior al óptimo entero.
+  \item \textbf{Óptimo entero exacto:} $(x_1^*, x_2^*) = (3, 2)$ con $z^* = 23$.
+\end{itemize}
+La Figura~\ref{fig:planos_cortantes} muestra la retícula entera, la franja fraccionaria recortada y los tres vértices.
+\end{ejemplo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{figuras/fig_09_planos_cortantes.pdf}
+\caption{Efecto geométrico del corte válido $x_1 + x_2 \leq 5$ sobre el Caso B (Ejemplo~\ref{ej:caso_b_corte}). Todos los puntos enteros factibles se conservan mientras se reduce la región fraccionaria.}
+\label{fig:planos_cortantes}
+\end{figure}
+
+\section{Parte 2 · Ramificación y acotamiento (subtema 9.3)}
+
+En 1960, Ailsa Land y Alison Doig propusieron \textbf{ramificación y acotamiento} (\emph{branch and bound}), el algoritmo central de solucionadores modernos como \texttt{HiGHS} y \texttt{CBC} \cite{huangfu_2018,ortools_2026}. En un problema de minimización, mantiene la mejor solución entera hallada hasta el momento (\emph{incumbente}, con valor $z_{\mathrm{sup}}$) y particiona el espacio factible en un árbol de subproblemas lineales relajados:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item \textbf{Relajación y selección:} resolver la relajación lineal del nodo activo, obteniendo una cota inferior local $z_{\mathrm{inf}}$.
+  \item \textbf{Tres reglas de poda:} cerrar el nodo inmediatamente si ocurre cualquiera de las tres condiciones:
+  \begin{enumerate}[label=(\alph*),leftmargin=16pt,itemsep=1pt]
+    \item \emph{Infactibilidad:} la relajación lineal no tiene solución factible.
+    \item \emph{Cota:} $z_{\mathrm{inf}} \geq z_{\mathrm{sup}}$ (ningún descendiente entero puede superar al incumbente actual).
+    \item \emph{Integralidad:} la solución relajada ya satisface todas las restricciones enteras; si $z_{\mathrm{inf}} < z_{\mathrm{sup}}$, se actualiza el incumbente.
+  \end{enumerate}
+  \item \textbf{Ramificación:} si no se poda, elegir una variable entera con valor fraccionario $x_k^* = f$ y crear dos subproblemas disjuntos imponiendo $x_k \leq \lfloor f \rfloor$ y $x_k \geq \lceil f \rceil$.
+\end{enumerate}
+
+\begin{ejemplo}[Localización de tres centros de acopio con costos fijos]
+\label{ej:centros_acopio}%
+\bloqueNotacion
+  {$I = \{0, 1, 2\}$ centros candidatos; $J = \{0, 1, 2\}$ zonas de demanda.}
+  {costos fijos $f = (120, 100, 110)$ dólares; capacidades $\mathrm{cap} = (70, 60, 50)$ unidades; demandas $d = (40, 35, 25)$ unidades; matriz de envío $c = \bigl(\begin{smallmatrix} 4 & 6 & 8 \\ 5 & 4 & 7 \\ 7 & 5 & 3 \end{smallmatrix}\bigr)$ dólares por unidad.}
+  {$y_i \in \{0, 1\}$ apertura del centro $i$; $x_{ij} \geq 0$ flujo continuo enviado de $i$ a $j$.}
+  {minimizar $z = \sum_{i \in I} f_i y_i + \sum_{i \in I} \sum_{j \in J} c_{ij} x_{ij}$ (dólares).}
+  {$\sum_{i \in I} x_{ij} = d_j$ para todo $j \in J$, $\sum_{j \in J} x_{ij} \leq \mathrm{cap}_i y_i$ para todo $i \in I$, $y_i \in \{0, 1\}$, $x_{ij} \geq 0$.}
+
+En el nodo raíz, la relajación lineal entrega $y_{\PL} = (0.5714, 0.5833, 0.5000)$ con cota inferior $z_{\PL} = 556.9048$ dólares. Al ramificar en $y_0$:
+\begin{itemize}[leftmargin=16pt,itemsep=1pt]
+  \item \textbf{Rama $y_0 = 0$:} cota inferior $618.0000$ ($y = (0, 1, 0.8)$); su mejor solución entera es $y^* = (0, 1, 1)$ con costo $z^* = 640.00$ dólares (envíos: $x_{10}=40, x_{11}=20, x_{21}=15, x_{22}=25$).
+  \item \textbf{Rama $y_0 = 1$:} cota inferior $608.3333$ ($y = (1, 0.5833, 0.5)$); su mejor solución entera es $y = (1, 0, 1)$ con costo $650.00 > 640.00$, por lo que queda dominada.
+\end{itemize}
+La Figura~\ref{fig:arbol_bb} resume el árbol de decisión. La brecha inicial respecto a la relajación es $(640.00 - 556.9048) / 640.00 = 12.98~\%$.
+\end{ejemplo}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{figuras/fig_09_arbol_bb.pdf}
+\caption{Árbol de ramificación y acotamiento para el problema de localización de centros de acopio (Ejemplo~\ref{ej:centros_acopio}).}
+\label{fig:arbol_bb}
+\end{figure}
+
+\begin{comprobacion}[Verificación integral de programación entera mixta]
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Consistencia dimensional:} $f_i y_i$ está en dólares ($y_i$ adimensional) y $c_{ij} x_{ij}$ en dólares; las restricciones de capacidad comparan unidades frente a unidades.
+  \item \textbf{Factibilidad e integralidad:} en el Ejemplo~\ref{ej:centros_acopio}, $y^* = (0, 1, 1) \in \{0, 1\}^3$; las capacidades usadas son $(0, 60, 40) \leq (0, 60, 50)$ y las demandas cubiertas suman $(40, 35, 25)$.
+  \item \textbf{Brecha y cota certificada:} en minimización debe verificarse siempre $z_{\PL} \leq z_{\PEM}^*$ ($556.9048 \leq 640.00$); si una heurística produce $y_{\mathrm{heur}} = (1, 1, 0)$ con costo $695.00$, su brecha frente al óptimo exacto es $(695.00 - 640.00)/640.00 = 8.59~\%$.
+\end{enumerate}
+\end{comprobacion}
+
+\begin{errorfrecuente}[Errores frecuentes en programación entera]
+\begin{itemize}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Redondear la solución relajada:} en el Caso A con $B = 10$, redondear $x_4 = 1/3$ a $1$ viola el presupuesto. Redondear nunca garantiza factibilidad ni optimalidad.
+  \item \textbf{Elegir una constante gran-M exagerada:} fijar $M = 10^6$ cuando la capacidad es $70$ permite que $y_i = 0.00007$ active toda la planta en la relajación lineal, debilitando severamente las cotas y multiplicando el tamaño del árbol.
+  \item \textbf{Confiar en una heurística sin acotar la brecha:} una regla golosa puede entregar soluciones factibles rápidas, pero solo la cota dual del árbol certifica cuán lejos están del óptimo global.
+\end{itemize}
+\end{errorfrecuente}
+
+\section{Ejercicios graduados de autoestudio}
+
+\textbf{Nivel 1 · Comprensión y rigor}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt]
+  \item \textbf{Exclusión mutua en el Caso A.} Al Ejemplo~\ref{ej:caso_a_mochila} ($B = 12$) agregue la restricción de exclusión mutua $x_2 + x_3 \leq 1$. Indique si cambia la selección óptima y por qué.
+  \item \textbf{Validez de un corte.} Demuestre por qué el corte $x_1 + x_2 \leq 5$ del Ejemplo~\ref{ej:caso_b_corte} es válido para todo punto entero factible y elimina $(3.125, 2.375)$.
+\end{enumerate}
+
+\textbf{Nivel 2 · Factibilidad y análisis de ramas}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Por qué $(3, 3)$ es infactible.} En el Ejemplo~\ref{ej:caso_b_corte}, evalúe el punto entero $(3, 3)$ en ambas restricciones originales y verifique su valor objetivo aparente para explicar por qué no puede ser solución.
+  \item \textbf{Costo de apertura obligatoria.} En el Ejemplo~\ref{ej:centros_acopio}, fije $y_0 = 1$ (apertura obligatoria del centro 0). Reporte la mejor configuración entera, su costo y el sobrecosto frente a $640.00$.
+\end{enumerate}
+
+\textbf{Nivel 3 · Cómputo e interpretación (verificar en Colab)}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Brecha con presupuesto reducido.} En el Ejemplo~\ref{ej:caso_a_mochila}, fije $B = 10$ y calcule $z_{\PL}$, $z_{\PEM}^*$ y la brecha porcentual $(z_{\PL} - z_{\PEM}^*) / z_{\PL}$ usando \texttt{SciPy} \cite{virtanen_2020}.
+  \item \textbf{Sensibilidad al costo fijo.} En el Ejemplo~\ref{ej:centros_acopio}, reduzca $f_0$ de $120$ a $40$ dólares y resuelva en \texttt{Pyomo} o \texttt{Google OR-Tools} (\texttt{CBC}) \cite{bynum_2021,ortools_2026}. Indique qué centro reemplaza a cuál.
+  \item \textbf{Heurística golosa frente al óptimo.} Ordene los centros del Ejemplo~\ref{ej:centros_acopio} por menor costo fijo por unidad de capacidad ($f_i / \mathrm{cap}_i$), abra los primeros hasta cubrir la demanda total de $100$ unidades y calcule la brecha porcentual de esa solución heurística frente a $z^* = 640.00$.
+\end{enumerate}
+
+\newpage
+\section*{Soluciones comentadas}
+\addcontentsline{toc}{section}{Soluciones comentadas}
+
+\begin{enumerate}[leftmargin=18pt,itemsep=6pt]
+  \item \textbf{Exclusión mutua.} La solución óptima previa $x^* = (1, 1, 0, 0, 1)$ ya satisface $x_2 + x_3 = 0 \leq 1$. Al añadir una restricción que el óptimo ya cumple, la solución y el valor objetivo ($33$) no cambian.
+
+  \item \textbf{Validez del corte.} Si $(x_1, x_2) \in \Z^2$ y $x_1 + x_2 \leq 5.5$, la suma $x_1 + x_2$ es un entero menor o igual que $5.5$, luego necesariamente $x_1 + x_2 \leq \lfloor 5.5 \rfloor = 5$. El vértice relajado $(3.125, 2.375)$ suma $5.5 > 5$, por lo que queda estrictamente eliminado.
+
+  \item \textbf{Infactibilidad de $(3, 3)$.} Aunque daría $z = 5(3) + 4(3) = 27 > 23$, viola ambas restricciones: $3 + 3 = 6 > 5.5$ y $9(3) + 5(3) = 42 > 40$.
+
+  \item \textbf{Apertura obligatoria ($y_0 = 1$).} La mejor configuración con el centro $0$ abierto es $y = (1, 0, 1)$ con costo $650.00$ dólares (sobrecosto de $+10.00$ dólares respecto al óptimo global $640.00$).
+
+  \item \textbf{Caso A con $B = 10$.} La relajación lineal entrega $x_{\PL} = (1, 1, 0, 0, 1/3)$ con $z_{\PL} = 28.3333$; el óptimo binario es $x^* = (1, 1, 0, 0, 0)$ con $z_{\PEM}^* = 26.00$. La brecha respecto a la cota lineal es $(28.3333 - 26.00) / 28.3333 = 8.24~\%$.
+
+  \item \textbf{Costo fijo reducido ($f_0 = 40$).} La solución óptima pasa a ser $y^* = (1, 0, 1)$ con costo total $z^* = 570.00$ dólares: el centro $0$ reemplaza al centro $1$, generando un ahorro neto de $70.00$ dólares frente a $640.00$.
+
+  \item \textbf{Heurística golosa.} Los cocientes $f_i / \mathrm{cap}_i$ son: centro $1$ con $100 / 60 = 1.667$, centro $0$ con $120 / 70 = 1.714$ y centro $2$ con $110 / 50 = 2.200$. La heurística abre los centros $1$ y $0$ (capacidad acumulada $130 \geq 100$), es decir, $y_{\mathrm{heur}} = (1, 1, 0)$, con costo óptimo de transporte $695.00$ dólares. La brecha frente al óptimo global es $(695.00 - 640.00) / 640.00 = 8.59~\%$ (o $(695.00 - 640.00) / 695.00 = 7.91~\%$ medida sobre el incumbente).
+\end{enumerate}
+
+\section*{Lista de verificación de dominio}
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item[$\square$] Escribo restricciones lógicas y de costo fijo usando constantes gran-M ajustadas a la capacidad real.
+  \item[$\square$] Derivo cortes de Chvátal--Gomory y mido la brecha entre la relajación lineal y el óptimo entero.
+  \item[$\square$] Aplico correctamente las tres reglas de poda en un árbol de ramificación y acotamiento.
+  \item[$\square$] Ejecuté \texttt{practica\_09\_programacion\_entera.ipynb} en Google Colab y aprobé los tres ejercicios con \texttt{assert}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{../comun/referencias}
+
+\end{document}

@@ -1,0 +1,188 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{../comun/autoestudio}
+
+\configurarEncabezado{Módulo 04 · Tema 4: Soluciones iniciales e infactibilidad}
+
+\begin{document}
+
+\tituloModulo
+  {Módulo 04 · Tema 4 (subtemas 4.1, 4.2 y 4.3)}
+  {Soluciones iniciales e infactibilidad: M-Grande y método de dos fases}
+  {Unidad de formación MA2001B · Tiempo estimado de autoestudio: 2.5 horas}
+
+\begin{cajapodcast}[Recurso audiovisual y práctica en Google Colab]
+  \begin{itemize}[leftmargin=14pt,itemsep=2pt,topsep=2pt]
+    \item \textbf{Episodio complementario:} \enlaceEpisodio{07} (invitado histórico: \invitadoEpisodio{07}), de \nombreSeriePodcast, producido por \atribucionPodcast.
+    \item \textbf{Cuaderno de práctica autónoma:} abra \texttt{practica\_04\_soluciones\_\allowbreak iniciales\_e\_infactibilidad.ipynb} en Google Colab para construir un diagnosticador genérico de Fase 1 y validar los ejercicios con \texttt{assert}.
+  \end{itemize}
+\end{cajapodcast}
+
+\section{Objetivos de aprendizaje}
+
+Al terminar este módulo, la persona estudiante será capaz de:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item Explicar por qué las restricciones de tipo $\geq$ e igualdad impiden iniciar el método simplex en $x = 0$.
+  \item Formular e implementar el método de la M-Grande y reconocer los riesgos de elegir una penalización inadecuada (\texttt{4.1}).
+  \item Aplicar el método de dos fases y demostrar cuándo el problema original posee al menos una solución factible (\texttt{4.2}).
+  \item Utilizar variables artificiales como herramienta cuantitativa para diagnosticar qué restricciones vuelven infactible un modelo (\texttt{4.3}).
+\end{enumerate}
+
+\section{Por qué falla la base trivial de holguras}
+
+Cuando todas las restricciones son de tipo $\leq$ con $b \geq 0$, agregar holguras $s_i \geq 0$ entrega de inmediato una matriz identidad inicial y la solución básica factible $x = 0, s = b \geq 0$. Sin embargo, ante restricciones de cobertura $a_i^\top x \geq b_i$ (con $b_i > 0$) o igualdades $a_i^\top x = b_i$, el punto $x = 0$ viola la restricción: al restar una variable de excedente $e_i$, fijar $x = 0$ produce $-e_i = b_i \Rightarrow e_i = -b_i < 0$, violando la no negatividad.
+
+Para obtener una base inicial factible (o demostrar que no existe ninguna), Abraham Charnes y colaboradores consolidaron el uso de \emph{variables artificiales} $r_i \geq 0$ que actúan como «andamios temporales» en las filas conflictivas.
+
+\section{Subtema 4.1: Método de la M-Grande}
+
+Dado un problema de minimización $\min c^\top x$ en forma estándar con igualdades o restricciones $\geq$ (lados derechos $b_i \geq 0$), se añade una variable artificial $r_i \geq 0$ en cada fila sin columna identidad positiva y se penaliza su uso con una constante muy grande $M > 0$:
+\[
+  \min_{x, s, e, r \geq 0} \; z_M = c^\top x + M \sum_{i \in I_{\mathrm{art}}} r_i.
+\]
+En maximización se resta $-M \sum r_i$. La intuición es forzar a que el algoritmo expulse todas las variables artificiales a cero antes de optimizar el objetivo original.
+
+\begin{observacion}[Riesgos prácticos de la M-Grande]
+Elegir $M$ demasiado pequeño distorsiona la prioridad entre factibilidad y costo (el solucionador puede preferir violar una restricción si penalizarla sale más barato que cumplirla). Por el contrario, elegir $M$ gigantesco (como $10^{12}$) empeora el condicionamiento numérico en aritmética de punto flotante y puede inducir errores de redondeo. Por esta razón, el software moderno prefiere el método de dos fases \cite{bazaraa_2009,bertsimas_1997}.
+\end{observacion}
+
+\section{Subtema 4.2: Método de dos fases}
+
+El método de dos fases elimina por completo el parámetro arbitrario $M$ separando la búsqueda de factibilidad de la optimización económica:
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item \textbf{Fase 1 (búsqueda de factibilidad):} se descarta temporalmente $c^\top x$ y se minimiza la suma de variables artificiales:
+  \begin{equation}\label{eq:fase1}
+    \min_{x, s, e, r \geq 0} \; w_1 = \sum_{i \in I_{\mathrm{art}}} r_i
+    \qquad \text{sujeto a las restricciones aumentadas.}
+  \end{equation}
+  \item \textbf{Fase 2 (optimización original):} si $w_1^* = 0$, se eliminan las columnas artificiales, se restituye el objetivo original $c^\top x$ y se continúa el simplex desde la base factible hallada en Fase 1. (Si alguna variable artificial permanece en la base con valor cero por degeneración, se mantiene fija con cota superior cero o se expulsa mediante un pivote de rango.)
+\end{itemize}
+
+\begin{proposicion}[Criterio exacto de factibilidad en Fase 1]
+\label{prop:fase1}%
+El problema original posee al menos una solución factible si y solo si el valor óptimo del problema auxiliar~\eqref{eq:fase1} satisface $w_1^* = 0$.
+\end{proposicion}
+\begin{proof}
+Dado que $r_i \geq 0$ para todo $i \in I_{\mathrm{art}}$, siempre se cumple $w_1 = \sum r_i \geq 0$.
+($\Rightarrow$) Si existe $x$ factible en el problema original, al tomar las holguras o excedentes correspondientes y fijar $r = 0$ se obtiene una solución factible de~\eqref{eq:fase1} con $w_1 = 0$; por no negatividad, $w_1^* = 0$.
+($\Leftarrow$) Si $w_1^* = 0$, en la solución óptima $(x^*, s^*, e^*, r^*)$ se cumple $\sum r_i^* = 0$ con $r_i^* \geq 0$, lo que obliga a $r_i^* = 0$ para todo $i$. Al desaparecer las variables artificiales, $x^*$ satisface exactamente todas las restricciones originales.
+\end{proof}
+
+\section{Subtema 4.3: Diagnóstico constructivo de infactibilidad}
+
+Cuando un solucionador reporta que un modelo es infactible (\texttt{status = 2} en \texttt{SciPy}), rara vez basta con conocer la negativa: resulta indispensable cuantificar \emph{cuánto} falta para volverlo factible y en qué restricciones se concentra el conflicto. La Fase 1 ofrece exactamente esa respuesta, pues las componentes positivas $r_i^* > 0$ miden la violación mínima necesaria.
+
+\begin{ejemplo}[Planeación de turnos con metas conflictivas]
+\label{ej:turnos}%
+Una clínica desea minimizar el costo de turnos diurnos ($x_1$, costo $1$) y nocturnos ($x_2$, costo $2$) cubriendo al menos $12$ turnos diarios, con límites de plantilla $0 \leq x_1 \leq 5$ y $0 \leq x_2 \leq 5$.
+
+\bloqueNotacion
+  {$j \in \{1, 2\}$ ($1$: turno diurno, $2$: turno nocturno).}
+  {Costos $c = (1, 2)$; cobertura mínima $12$ turnos; límites de plantilla $u_1 = 5$ y $u_2 = 5$.}
+  {$x_1, x_2 \geq 0$, número de turnos programados de cada tipo.}
+  {$\min_{x_1, x_2} \; z = x_1 + 2 x_2$.}
+  {$x_1 + x_2 \geq 12$, $0 \leq x_1 \leq 5$, $0 \leq x_2 \leq 5$.}
+\end{ejemplo}
+
+Al sumar las cotas superiores se obtiene $x_1 + x_2 \leq 10 < 12$, por lo que el modelo original es infactible. Al introducir la variable artificial $r \geq 0$ en la restricción de cobertura ($x_1 + x_2 + r \geq 12$):
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item \textbf{Fase 1:} minimizar $w_1 = r$ produce $(x_1^*, x_2^*) = (5, 5)$ y $r^* = 2 > 0$. Según la Proposición~\ref{prop:fase1}, el modelo es infactible con un \emph{déficit mínimo exacto de dos turnos}.
+  \item \textbf{M-Grande con $M = 1\,000$:} minimizar $x_1 + 2 x_2 + 1\,000 r$ arroja también $(5, 5, 2)$ con valor penalizado $z_M = 5 + 10 + 2\,000 = 2\,015$.
+  \item \textbf{Corrección operativa:} si se amplían los turnos diurnos a $x_1 \leq 7$, la Fase 1 alcanza $r^* = 0$ y la Fase 2 entrega $(x_1^*, x_2^*) = (7, 5)$ con costo mínimo $z^* = 17$.
+\end{itemize}
+
+La Figura~\ref{fig:vacio} muestra geométricamente el vacío de infactibilidad, el déficit mínimo encontrado por la Fase 1 y la región que se habilita al ampliar los turnos diurnos.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\textwidth]{figuras/fig_04_vacio_infactibilidad.pdf}
+\caption{Diagnóstico geométrico del problema de turnos: el punto más cercano a la meta $x_1 + x_2 = 12$ es $(5, 5)$ con déficit $r^* = 2$; ampliar $x_1 \leq 7$ cierra la brecha.}
+\label{fig:vacio}
+\end{figure}
+
+\begin{lstlisting}[caption={Diagnóstico mediante Fase 1 elástica en \texttt{Pyomo} con \texttt{HiGHS}.},float=htb]
+from __future__ import annotations
+import pyomo.environ as pyo
+
+m = pyo.ConcreteModel()
+m.x1 = pyo.Var(bounds=(0.0, 5.0))
+m.x2 = pyo.Var(bounds=(0.0, 5.0))
+m.r = pyo.Var(domain=pyo.NonNegativeReals)  # Variable artificial de déficit
+m.cobertura = pyo.Constraint(expr=m.x1 + m.x2 + m.r >= 12.0)
+m.obj = pyo.Objective(expr=m.r, sense=pyo.minimize)
+pyo.SolverFactory("appsi_highs").solve(m)
+assert pyo.value(m.r) == 2.0  # Déficit mínimo de dos turnos
+\end{lstlisting}
+
+\begin{comprobacion}[Aplicación al problema de turnos]
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Unidades:} $r$ comparte las mismas unidades que la restricción relajada (turnos diarios).
+  \item \textbf{Factibilidad:} en el modelo original, \texttt{SciPy} confirma \texttt{status = 2}; en el modelo ampliado ($x_1 \leq 7$), $(7, 5)$ cumple $7 + 5 = 12$ exactamente con holgura cero.
+  \item \textbf{Consistencia de penalización:} el déficit $r^* = 2$ es independiente del objetivo económico cuando se usa Fase 1, evitando compromisos artificiales entre unidades distintas.
+\end{enumerate}
+\end{comprobacion}
+
+\begin{errorfrecuente}[Errores frecuentes en soluciones iniciales]
+\begin{itemize}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Olvidar restar variables de excedente antes de añadir $r_i$:} en $a_i^\top x \geq b_i$, la forma estándar de Fase 1 es $a_i^\top x - e_i + r_i = b_i$, no únicamente $a_i^\top x + r_i = b_i$ (omitir $e_i$ impide superar la meta).
+  \item \textbf{Dejar variables artificiales activas al reportar un plan real:} un valor $r^* > 0$ significa que el problema original \emph{no tiene solución}, nunca que pueda implementarse ignorando $r^*$.
+  \item \textbf{Usar un valor $M$ arbitrariamente pequeño:} con $M = 1$ en el ejemplo de turnos, no contratar ningún turno ($x = 0, r = 12$) resulta más barato ($12$) que contratar cinco diurnos y cinco nocturnos ($15 + 2 = 17$).
+\end{itemize}
+\end{errorfrecuente}
+
+\section{Ejercicios graduados de autoestudio}
+
+\textbf{Nivel 1 · Comprensión y rigor}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt]
+  \item \textbf{Equivalencia de Fase 1.} ¿Es posible que un problema lineal tenga $w_1^* < 0$ en la Fase 1? ¿Qué ocurre si se omite la condición $r_i \geq 0$?
+  \item \textbf{Estructura de la forma estándar con artificiales.} Escriba el problema de Fase 1 completo (variables de holgura, excedente y artificiales necesarias) para el sistema $3 x_1 + x_2 = 3$, $4 x_1 + 3 x_2 \geq 6$, $x_1 + 2 x_2 \leq 4$, con $x_1, x_2 \geq 0$.
+\end{enumerate}
+
+\textbf{Nivel 2 · Modelación y análisis}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Efecto de una penalización $M$ pequeña.} En el Ejemplo~\ref{ej:turnos} (infactible), resuelva analíticamente el método de la M-Grande tomando $M = 1$ y explique por qué la solución $(x_1, x_2, r) = (0, 0, 12)$ engaña al decisor.
+  \item \textbf{Umbral exacto de $M$ en el Ejemplo~\ref{ej:turnos}.} Determine el menor valor de $M$ a partir del cual el método de la M-Grande siempre prioriza minimizar el déficit $r$ en lugar de ahorrar turnos nocturnos.
+\end{enumerate}
+
+\textbf{Nivel 3 · Cómputo e interpretación (verificar en Colab)}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Meta ajustada a nueve turnos.} En el Ejemplo~\ref{ej:turnos}, reduzca la cobertura mínima de $12$ a $9$ turnos diarios. Verifique con Fase 1 que $r^* = 0$ y halle el costo mínimo en Fase 2.
+  \item \textbf{Dos fases completo en un problema factible.} Minimice $z = 4 x_1 + x_2$ sujeto a $3 x_1 + x_2 = 3$, $4 x_1 + 3 x_2 \geq 6$, $x_1 + 2 x_2 \leq 4$ y $x_1, x_2 \geq 0$. Resuelva con Fase 1 y Fase 2 en Colab y reporte $(x_1^*, x_2^*, z^*)$.
+\end{enumerate}
+
+\newpage
+\section*{Soluciones comentadas}
+\addcontentsline{toc}{section}{Soluciones comentadas}
+
+\begin{enumerate}[leftmargin=18pt,itemsep=6pt]
+  \item \textbf{Equivalencia de Fase 1.} No es posible $w_1^* < 0$ porque $w_1 = \sum r_i$ es suma de variables no negativas. Si se omite $r_i \geq 0$, la Fase 1 se vuelve no acotada ($w_1 \to -\infty$) y pierde todo significado diagnóstico.
+
+  \item \textbf{Forma de Fase 1 para sistema mixto.} Se añade artificial $r_1$ en la igualdad, excedente $e_2$ y artificial $r_2$ en la restricción $\geq$, y solo holgura $s_3$ en la restricción $\leq$:
+  \[
+    \min \; w_1 = r_1 + r_2 \quad \text{sujeto a} \quad
+    3 x_1 + x_2 + r_1 = 3, \;\;
+    4 x_1 + 3 x_2 - e_2 + r_2 = 6, \;\;
+    x_1 + 2 x_2 + s_3 = 4,
+  \]
+  con todas las variables no negativas.
+
+  \item \textbf{M-Grande con $M = 1$.} Sustituyendo $r = 12 - x_1 - x_2$ en $z_M = x_1 + 2 x_2 + 1\cdot r$ se obtiene $z_M = 12 + x_2$. Como el coeficiente de $x_1$ es cero y el de $x_2$ es positivo, minimizar entrega $x_1 = 0, x_2 = 0, r = 12$ ($z_M = 12$), sugiriendo erróneamente no programar ningún turno cuando el verdadero déficit mínimo es $2$.
+
+  \item \textbf{Umbral exacto de $M$.} Sustituyendo $r = 12 - x_1 - x_2$ en $z_M = x_1 + 2 x_2 + M r$ queda $z_M = 12 M + (1 - M) x_1 + (2 - M) x_2$. Para incentivar el uso máximo tanto de turnos diurnos como nocturnos (reduciendo $r$ al mínimo $r = 2$), se necesita que ambos coeficientes sean negativos: $1 - M < 0$ y $2 - M < 0$, esto es, $M > 2$.
+
+  \item \textbf{Meta ajustada a nueve turnos.} Con $x_1 + x_2 \geq 9$ y $x_1, x_2 \leq 5$, la Fase 1 devuelve $r^* = 0$ (factible). Como los turnos diurnos cuestan menos ($1 < 2$), la Fase 2 llena los $5$ turnos diurnos y completa con $4$ nocturnos: $(x_1^*, x_2^*) = (5, 4)$ y $z^* = 5 + 8 = 13$.
+
+  \item \textbf{Dos fases completo en problema factible.} La Fase 1 alcanza $w_1^* = 0$ (por ejemplo en $(3/5, 6/5)$). Al restaurar $z = 4 x_1 + x_2$ en la Fase 2 se obtiene el óptimo único $(x_1^*, x_2^*) = (0.4, 1.8) = (2/5, 9/5)$ con costo mínimo $z^* = 4(0.4) + 1.8 = 3.4$. Las restricciones activas son la igualdad ($3(0.4)+1.8 = 3$) y la tercera restricción ($0.4 + 2(1.8) = 4$), mientras que la segunda presenta excedente ($4(0.4) + 3(1.8) = 7 > 6$).
+\end{enumerate}
+
+\section*{Lista de verificación de dominio}
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item[$\square$] Sé dónde introducir variables de excedente y variables artificiales al plantear Fase 1.
+  \item[$\square$] Puedo demostrar por qué $w_1^* = 0$ equivale a la factibilidad del problema original.
+  \item[$\square$] Puedo diagnosticar un modelo infactible usando el vector $r^*$ en Python.
+  \item[$\square$] Ejecuté \texttt{practica\_04\_soluciones\_iniciales\_e\_infactibilidad.ipynb} en Google Colab y aprobé los tres ejercicios con \texttt{assert}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{../comun/referencias}
+
+\end{document}

@@ -1,0 +1,67 @@
+% Registro centralizado de episodios de Optimización determinista al oído
+% (NonLinear Academy, licencia Creative Commons - Atribución 4.0 Internacional).
+% Los episodios 01 a 09 tienen enlace individual publicado en YouTube.
+% Los episodios 10 a 16 apuntan temporalmente a la lista pública oficial hasta
+% su publicación individual; basta actualizar aquí y recompilar.
+
+\newcommand{\urlListaPodcast}{https://www.youtube.com/playlist?list=PLIX0bHhrJ1RY}
+\newcommand{\nombreSeriePodcast}{\emph{Optimización determinista al oído: de la pizarra a Python}}
+\newcommand{\atribucionPodcast}{NonLinear Academy (Creative Commons - Atribución 4.0 Internacional)}
+
+\newcommand{\urlEpisodio}[1]{%
+  \ifcsname ma@epurl@#1\endcsname
+    \csname ma@epurl@#1\endcsname
+  \else
+    \urlListaPodcast
+  \fi
+}
+
+\newcommand{\tituloEpisodio}[1]{%
+  \ifcsname ma@eptit@#1\endcsname
+    \csname ma@eptit@#1\endcsname
+  \else
+    Episodio #1%
+  \fi
+}
+
+\newcommand{\invitadoEpisodio}[1]{%
+  \ifcsname ma@epinv@#1\endcsname
+    \csname ma@epinv@#1\endcsname
+  \else
+    Elenco fijo%
+  \fi
+}
+
+\newcommand{\definirEpisodio}[4]{%
+  \expandafter\newcommand\csname ma@epurl@#1\endcsname{#2}%
+  \expandafter\newcommand\csname ma@eptit@#1\endcsname{#3}%
+  \expandafter\newcommand\csname ma@epinv@#1\endcsname{#4}%
+}
+
+% Episodios 01 a 09 (enlaces individuales publicados)
+\definirEpisodio{01}{https://youtu.be/vA_OuZ9lPxQ}{Episodio 01: ¿Qué es optimizar de verdad? Mapa del curso y entorno de trabajo}{Elenco fijo (apertura)}
+\definirEpisodio{02}{https://youtu.be/gliwynMqZWU}{Episodio 02: El problema de programación lineal y su geometría en el plano}{Joseph Fourier}
+\definirEpisodio{03}{https://youtu.be/CPyYaxFpFN4}{Episodio 03: Los siete pasos para modelar y los clásicos de mezcla y producción}{George Stigler}
+\definirEpisodio{04}{https://youtu.be/zXzp56IkoJo}{Episodio 04: Escalamiento multi-índice y planeación multiperiodo}{Leonid Kantorovich}
+\definirEpisodio{05}{https://youtu.be/RHVi8m3-Itk}{Episodio 05: El método simplex por dentro: bases, pivoteo y optimalidad}{George Dantzig}
+\definirEpisodio{06}{https://youtu.be/C7uFLMA4VS8}{Episodio 06: Óptimos alternativos, problemas no acotados y software moderno}{George Dantzig}
+\definirEpisodio{07}{https://youtu.be/83aF02RuJgI}{Episodio 07: Soluciones iniciales e infactibilidad: M-Grande y dos fases}{Abraham Charnes}
+\definirEpisodio{08}{https://youtu.be/whqN7bxAKgI}{Episodio 08: Análisis de sensibilidad: costos reducidos, rangos y precios sombra}{Tjalling Koopmans}
+\definirEpisodio{09}{https://youtu.be/IS3cIm1f0CQ}{Episodio 09: Dualidad, holgura complementaria y el algoritmo simplex dual}{John von Neumann}
+
+% Episodios 10 a 16 (pendientes de enlace individual; apuntan a la lista oficial)
+\definirEpisodio{10}{\urlListaPodcast}{Episodio 10: El problema de transporte: esquina noroeste, Vogel y simplex de transporte}{Frank Lauren Hitchcock}
+\definirEpisodio{11}{\urlListaPodcast}{Episodio 11: El problema de asignación, el método húngaro y la unimodularidad total}{Harold Kuhn}
+\definirEpisodio{12}{\urlListaPodcast}{Episodio 12: Redes y camino más corto: del grafo al algoritmo}{Edsger Dijkstra}
+\definirEpisodio{13}{\urlListaPodcast}{Episodio 13: Flujo máximo, flujo de costo mínimo y método simplex para redes}{Lester Ford y Delbert Fulkerson}
+\definirEpisodio{14}{\urlListaPodcast}{Episodio 14: Programación entera: variables binarias, restricciones lógicas y planos cortantes}{Egon Balas}
+\definirEpisodio{15}{\urlListaPodcast}{Episodio 15: Ramificación y acotamiento: cómo exploran los solucionadores el árbol discreto}{Ailsa Land}
+\definirEpisodio{16}{\urlListaPodcast}{Episodio 16: Del problema abierto al modelo correcto: cómo elegir entre lineal, redes y entera}{Elenco fijo (cierre integrador)}
+
+\newcommand{\enlaceEpisodio}[1]{%
+  \href{\urlEpisodio{#1}}{\tituloEpisodio{#1}}%
+}
+
+\newcommand{\enlaceEpisodioCorto}[1]{%
+  \href{\urlEpisodio{#1}}{Episodio #1}%
+}

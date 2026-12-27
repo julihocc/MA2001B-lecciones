@@ -1,0 +1,172 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{../comun/autoestudio}
+
+\configurarEncabezado{Módulo 10 · Cierre integrador}
+
+\begin{document}
+
+\tituloModulo
+  {Módulo 10 · Integración transversal}
+  {Del problema abierto al modelo correcto: diagnóstico, escenarios y auditoría}
+  {Unidad de formación MA2001B · Síntesis de los temas 1 a 9 · Tiempo estimado de autoestudio: 3.5 horas}
+
+\begin{cajapodcast}[Recurso audiovisual y práctica en Google Colab]
+  \begin{itemize}[leftmargin=14pt,itemsep=2pt,topsep=2pt]
+    \item \textbf{Episodio integrador:} \enlaceEpisodio{16} (\invitadoEpisodio{16}).
+    \item \textbf{Serie:} \nombreSeriePodcast, producido por \atribucionPodcast.
+    \item \textbf{Cuaderno de práctica autónoma:} abra \texttt{practica\_10\_cierre\_\allowbreak integrador.ipynb} en Google Colab para ejecutar el flujo completo por escenarios en \texttt{SciPy} (\texttt{milp}), \texttt{Pyomo} (\texttt{appsi\_highs}), \texttt{Google OR-Tools} (\texttt{CBC}) y validar la red bipartita en \texttt{NetworkX}.
+  \end{itemize}
+\end{cajapodcast}
+
+\section{Objetivos de integración}
+
+Al finalizar este módulo de cierre, la persona estudiante será capaz de:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item Clasificar un enunciado abierto en la familia de optimización adecuada (lineal, transporte o asignación, redes o entera mixta) antes de escribir código.
+  \item Seleccionar la herramienta computacional y el solucionador acordes a la estructura matemática y a la escala del problema.
+  \item Diseñar y comparar un estudio reproducible de escenarios (bajo, base, alto y extremo) midiendo costos, decisiones discretas y brecha de relajación.
+  \item Auditar dimensionalidad, factibilidad, signos económicos y reproducibilidad antes de presentar resultados ejecutivos.
+\end{enumerate}
+
+\section{Matriz de diagnóstico estructural y selección de solucionador}
+
+En la práctica profesional ningún problema llega etiquetado con el capítulo del libro de texto. Elegir el modelo más simple que capture fielmente la física y las decisiones del sistema reduce errores y evita tiempos de cómputo innecesarios \cite{winston_2003,bazaraa_2009,wolsey_1998}. La Tabla~\ref{tab:diagnostico} sintetiza los criterios de selección entre los nueve temas de \texttt{MA2001B}.
+
+\begin{table}[H]
+\centering
+\caption{Guía rápida de diagnóstico estructural y herramientas de código abierto recomendadas.}
+\label{tab:diagnostico}
+{\footnotesize
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}p{3.4cm} >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}X @{}}
+\toprule
+\textbf{Familia} & \textbf{Señal estructural} & \textbf{Propiedad clave} & \textbf{Herramienta recomendada} \\
+\midrule
+Programación lineal (Módulos 01 a 06) & Variables divisibles, restricciones y objetivo lineales & Óptimo en vértice; dualidad fuerte y precios sombra & \texttt{SciPy linprog} (\texttt{HiGHS}), \texttt{Pyomo appsi\_highs}, \texttt{OR-Tools GLOP} \cite{huangfu_2018,virtanen_2020} \\
+\midrule
+Transporte y asignación (Módulo 07) & Ofertas y demandas en grafo bipartito; parejas uno a uno & Unimodularidad total: solución continua entera & \texttt{linear\_sum\_assignment} (\texttt{SciPy}), \texttt{GLOP}, \texttt{HiGHS} \\
+\midrule
+Flujos en redes (Módulo 08) & Rutas, capacidades, transbordo y conservación nodal & Árboles generadores; corte mínimo y potencial nodal & \texttt{NetworkX} (\texttt{dijkstra}, \texttt{network\_simplex}) y \texttt{OR-Tools} (\texttt{SimpleMaxFlow}, \texttt{SimpleMinCostFlow}) \cite{hagberg_2008,ortools_2026} \\
+\midrule
+Entera y entera mixta (Módulo 09) & Costos fijos de apertura, indivisibilidad, reglas lógicas & Relajación fraccionaria; brecha y ramificación & \texttt{SciPy milp}, \texttt{Pyomo appsi\_highs}, \texttt{OR-Tools CBC} \cite{bynum_2021} \\
+\bottomrule
+\end{tabularx}
+}
+\end{table}
+
+\section{Caso integrador: cadena de suministro híbrida bajo cuatro escenarios}
+
+El siguiente modelo acopla decisiones binarias de diseño (Módulo 09) con flujos de transporte (Módulo 07), verificación en red bipartita (Módulo 08) y análisis de sensibilidad por escenarios (Módulo 05).
+
+\bloqueNotacion
+  {$I = \{0, 1, 2\}$ plantas candidatas; $J = \{0, 1, 2, 3\}$ regiones de demanda.}
+  {costos fijos $f = (150, 140, 130)$ dólares; capacidades $\mathrm{cap} = (65, 65, 65)$ unidades; demanda base $d^{\mathrm{base}} = (30, 25, 20, 25)$ unidades; factor de escenario $\alpha \in \{0.85, 1.00, 1.25, 1.40\}$; costos unitarios de envío
+  \[
+    C = \begin{pmatrix}
+      4 & 6 & 9 & 7 \\
+      5 & 3 & 6 & 8 \\
+      8 & 5 & 3 & 4
+    \end{pmatrix} \quad \text{(dólares por unidad)}.
+  \]}
+  {$y_i \in \{0, 1\}$ apertura de la planta $i$; $x_{ij} \geq 0$ flujo continuo enviado desde la planta $i$ hacia la región $j$.}
+  {minimizar $z(\alpha) = \sum_{i \in I} f_i y_i + \sum_{i \in I} \sum_{j \in J} c_{ij} x_{ij}$ (dólares).}
+  {cobertura exacta $\sum_{i \in I} x_{ij} = \alpha d_j^{\mathrm{base}}$ para todo $j \in J$, capacidad acoplada $\sum_{j \in J} x_{ij} \leq \mathrm{cap}_i y_i$ para todo $i \in I$, $y_i \in \{0, 1\}$ y $x_{ij} \geq 0$.}
+
+La Tabla~\ref{tab:escenarios} resume el desempeño de la red al variar $\alpha$, contrastando el óptimo entero mixto frente a su relajación lineal continua. La Figura~\ref{fig:escenarios_cadena} visualiza los cuatro escenarios y la red bipartita óptima del caso base.
+
+\begin{table}[H]
+\centering
+\caption{Resultados exactos de la cadena híbrida en cuatro escenarios de demanda.}
+\label{tab:escenarios}
+{\footnotesize
+\begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}X >{\centering\arraybackslash}p{1.9cm} >{\centering\arraybackslash}p{2.3cm} >{\raggedleft\arraybackslash}p{2.7cm} >{\raggedleft\arraybackslash}p{2.3cm} >{\raggedleft\arraybackslash}p{1.5cm} @{}}
+\toprule
+\textbf{Escenario} & \textbf{Demanda total} & \textbf{Plantas abiertas $y^*$} & \textbf{Costo entero mixto (dólares)} & \textbf{Cota lineal (dólares)} & \textbf{Brecha} \\
+\midrule
+Bajo ($\alpha = 0.85$)    & $85$  & $(0, 1, 1)$ & $597.25$ & $482.87$ & $19.15~\%$ \\
+Base ($\alpha = 1.00$)    & $100$ & $(0, 1, 1)$ & $655.00$ & $568.08$ & $13.27~\%$ \\
+Alto ($\alpha = 1.25$)    & $125$ & $(0, 1, 1)$ & $758.75$ & $710.10$ & $6.41~\%$ \\
+Extremo ($\alpha = 1.40$) & $140$ & $(1, 1, 1)$ & $917.00$ & $795.31$ & $13.27~\%$ \\
+\bottomrule
+\end{tabularx}
+}
+\end{table}
+
+\textbf{Lectura estructural:} mientras la demanda total permanece por debajo de $2 \times 65 = 130$ unidades, la configuración óptima $y^* = (0, 1, 1)$ resulta robusta en los escenarios bajo, base y alto; conforme crece $\alpha$ de $0.85$ a $1.25$, las plantas se aprovechan mejor y la brecha de relajación cae de $19.15~\%$ a $6.41~\%$. Sin embargo, al alcanzar $\alpha = 1.40$ (demanda total $140 > 130$), la capacidad de dos plantas ya no basta: el sistema se ve obligado a abrir la planta $0$, disparando el costo a $917.00$ dólares (un salto de $158.25$ dólares frente al escenario alto) y elevando nuevamente la brecha a $13.27~\%$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\textwidth]{figuras/fig_10_escenarios_cadena.pdf}
+\caption{Comparación entre óptimo entero mixto y cota de relajación lineal en los cuatro escenarios (izquierda) y arcos activos del diseño óptimo base en grafo bipartito (derecha).}
+\label{fig:escenarios_cadena}
+\end{figure}
+
+\begin{comprobacion}[Lista maestra de auditoría técnica previa a cualquier entrega]
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Contrato de notación completo:} conjuntos e índices, parámetros con unidades, variables con dominio, función objetivo y todas las familias de restricciones.
+  \item \textbf{Consistencia dimensional y de escalas:} cada término sumado comparte unidad física; las constantes gran-M coinciden con cotas reales ajustadas ($\mathrm{cap}_i = 65$).
+  \item \textbf{Factibilidad e integralidad verificadas:} toda solución reportada satisface balances, capacidades y dominios enteros; en el caso base, la planta $1$ despacha $55 \leq 65$, la planta $2$ despacha $45 \leq 65$ y la planta $0$ despacha $0$.
+  \item \textbf{Concordancia entre solucionadores:} \texttt{SciPy milp}, \texttt{Pyomo} (\texttt{appsi\_highs}) y \texttt{Google OR-Tools} (\texttt{CBC}) coinciden en $655.00$ dólares en el escenario base.
+  \item \textbf{Análisis de sensibilidad o escenarios:} nunca reporte un único punto determinista sin evaluar al menos perturbaciones plausibles de demanda o costos críticos.
+\end{enumerate}
+\end{comprobacion}
+
+\begin{errorfrecuente}[Errores frecuentes en proyectos integradores]
+\begin{itemize}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Modelar todo como entero mixto ``por seguridad'':} si una red o asignación es totalmente unimodular y no hay costos fijos ni exclusiones lógicas, usar variables enteras oculta su estructura y degrada el rendimiento.
+  \item \textbf{Extrapolar un precio sombra más allá de un salto estructural:} entre $\alpha = 1.25$ y $\alpha = 1.40$ se cruza la capacidad máxima de dos plantas; el costo marginal ya no es continuo porque aparece el costo fijo discreto $f_0 = 150$.
+  \item \textbf{Confundir un modelo bien escrito con un modelo bien validado:} un error de signo en un balance o en una restricción de capacidad puede entregar estatus ``óptimo'' con decisiones completamente absurdas.
+\end{itemize}
+\end{errorfrecuente}
+
+\section{Ejercicios integradores de cierre}
+
+\textbf{Nivel 1 · Diagnóstico de enunciados}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt]
+  \item \textbf{Clasificación de problemas abiertos.} Para cada situación, indique la familia de optimización y el solucionador recomendado: (a) asignar ocho médicos a ocho guardias minimizando horas extra; (b) decidir qué sucursales abrir con renta mensual fija y cuánto enviar desde cada una; (c) encontrar la ruta de menor latencia entre dos servidores con retardos positivos.
+  \item \textbf{Auditoría de un modelo defectuoso.} Un analista propone el caso base de la cadena híbrida escribiendo $\sum_j x_{ij} \leq 10^7 y_i$ y permitiendo $y_i \in [0, 1]$ en el modelo final para ``ahorrar tiempo''. Identifique los dos errores graves y explique sus consecuencias.
+\end{enumerate}
+
+\textbf{Nivel 2 · Validación de escenarios y diseño}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Crecimiento extremo de demanda ($\alpha = 1.40$).} Explique por qué ninguna combinación de dos plantas es factible cuando $\alpha = 1.40$ y verifique el costo total de la solución óptima $y^* = (1, 1, 1)$ usando la asignación de envíos $(x_{00}=42, x_{11}=35, x_{22}=28, x_{23}=35)$.
+  \item \textbf{Balance en red bipartita con \texttt{NetworkX}.} En el escenario base ($1.00$x), verifique que los cuatro arcos activos $(P_1, R_0)=30$, $(P_1, R_1)=25$, $(P_2, R_2)=20$ y $(P_2, R_3)=25$ satisfacen exactamente la conservación de oferta y demanda y calcule el costo total a mano.
+\end{enumerate}
+
+\textbf{Nivel 3 · Sensibilidad computacional (verificar en Colab)}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Sensibilidad al costo fijo de la planta 0.} Reduzca $f_0$ de $150$ a $80$ dólares en el escenario base ($\alpha = 1.00$). Determine qué plantas quedan abiertas, el nuevo costo total y el ahorro neto frente a $655.00$ dólares.
+\end{enumerate}
+
+\newpage
+\section*{Soluciones comentadas}
+\addcontentsline{toc}{section}{Soluciones comentadas}
+
+\begin{enumerate}[leftmargin=18pt,itemsep=6pt]
+  \item \textbf{Clasificación de problemas abiertos.}
+  \begin{enumerate}[label=(\alph*),leftmargin=14pt,itemsep=2pt]
+    \item Problema de asignación ($8 \times 8$), totalmente unimodular: \texttt{scipy.optimize.linear\_sum\_assignment} (método húngaro).
+    \item Programación entera mixta (localización con costos fijos): \texttt{SciPy milp}, \texttt{Pyomo appsi\_highs} o \texttt{OR-Tools CBC}.
+    \item Camino más corto con pesos no negativos: \texttt{networkx.dijkstra\_path}.
+  \end{enumerate}
+
+  \item \textbf{Auditoría del modelo defectuoso.} Primer error: relajar $y_i \in [0, 1]$ permite ``abrir fracciones de sucursal'' y pagar solo una fracción de la renta mensual, produciendo un plan físicamente imposible. Segundo error: combinar $y_i \in [0, 1]$ con una gran-M desproporcionada ($10^7$) deja que $y_i \approx 6.5 \times 10^{-6}$ habilite toda la capacidad casi gratis; la gran-M correcta es $\mathrm{cap}_i = 65$.
+
+  \item \textbf{Crecimiento extremo ($\alpha = 1.40$).} La demanda escalada es $(42, 35, 28, 35)$, cuya suma es $140$. Dos plantas suman a lo sumo $2 \times 65 = 130 < 140$, por lo que es obligatorio abrir las tres ($f_0 + f_1 + f_2 = 150 + 140 + 130 = 420$). Costo de envío: $42(4) + 35(3) + 28(3) + 35(4) = 168 + 105 + 84 + 140 = 497$. Costo total: $420 + 497 = 917.00$ dólares.
+
+  \item \textbf{Balance en red bipartita base.} Salidas por planta: $P_0 = 0$, $P_1 = 30 + 25 = 55 \leq 65$, $P_2 = 20 + 25 = 45 \leq 65$. Llegadas por región: $R_0 = 30$, $R_1 = 25$, $R_2 = 20$, $R_3 = 25$. Costo fijo: $140 + 130 = 270$. Costo de envío: $30(5) + 25(3) + 20(3) + 25(4) = 150 + 75 + 60 + 100 = 385$. Total: $270 + 385 = 655.00$ dólares.
+
+  \item \textbf{Sensibilidad al costo fijo ($f_0 = 80$).} La solución óptima pasa a ser $y^* = (1, 0, 1)$ (la planta $0$ reemplaza a la planta $1$) con envíos $x_{00}=30, x_{01}=5, x_{21}=20, x_{22}=20, x_{23}=25$. Costo fijo: $80 + 130 = 210$. Costo de envío: $30(4) + 5(6) + 20(5) + 20(3) + 25(4) = 410$. Total: $620.00$ dólares, con un ahorro neto de $35.00$ dólares frente a $655.00$.
+\end{enumerate}
+
+\section*{Lista de verificación de dominio final}
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item[$\square$] Clasifico problemas reales en programación lineal, transporte o asignación, redes o entera mixta antes de implementar.
+  \item[$\square$] Evalúo escenarios extremos para detectar saltos de capacidad o de diseño discreto.
+  \item[$\square$] Audito cada modelo con la lista maestra de cinco verificaciones y comparo solucionadores independientes.
+  \item[$\square$] Ejecuté \texttt{practica\_10\_cierre\_integrador.ipynb} en Google Colab y aprobé los tres ejercicios con \texttt{assert}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{../comun/referencias}
+
+\end{document}

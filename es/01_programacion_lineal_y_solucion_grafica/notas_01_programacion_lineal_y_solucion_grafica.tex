@@ -1,0 +1,307 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{../comun/autoestudio}
+
+\configurarEncabezado{Módulo 01 · Tema 1: Programación lineal y solución gráfica}
+
+\begin{document}
+
+\tituloModulo
+  {Módulo 01 · Tema 1 (subtemas 1.1, 1.2 y 1.3)}
+  {El problema de programación lineal y su geometría en el plano}
+  {Unidad de formación MA2001B · Prerrequisito: MA1036 (álgebra lineal) · Tiempo estimado de autoestudio: 3 horas}
+
+\begin{cajapodcast}[Recurso audiovisual y práctica en Google Colab]
+  \begin{itemize}[leftmargin=14pt,itemsep=2pt,topsep=2pt]
+    \item \textbf{Episodio complementario:} \enlaceEpisodio{02} (invitado histórico: \invitadoEpisodio{02}), de \nombreSeriePodcast, producido por \atribucionPodcast.
+    \item \textbf{Cuaderno de práctica autónoma:} abra \texttt{practica\_01\_programacion\_lineal\_y\_\allowbreak solucion\_grafica.ipynb} en Google Colab para enumerar vértices algebraicamente, contrastar \texttt{SciPy} con \texttt{Pyomo} y validar los ejercicios mediante pruebas automáticas (\texttt{assert}).
+  \end{itemize}
+\end{cajapodcast}
+
+\section{Objetivos de aprendizaje}
+
+Al finalizar el estudio de este módulo, la persona estudiante será capaz de:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item Verificar si un modelo cumple las cuatro hipótesis estructurales de la programación lineal (\texttt{1.1}).
+  \item Formular problemas de optimización en dos variables empleando el contrato mínimo de notación y distinguir variables de decisión, parámetros, restricciones y función objetivo (\texttt{1.2}).
+  \item Construir e interpretar geométricamente la región factible como intersección de semiespacios cerrados en $\R^2$, identificar vértices y determinar el óptimo mediante rectas de nivel (\texttt{1.3}).
+  \item Clasificar de manera rigurosa los cuatro desenlaces posibles de un problema lineal (óptimo único, óptimos alternativos, problema no acotado e infactible) y comprobar la solución analítica en Python.
+\end{enumerate}
+
+\section{Subtema 1.1: Estructura y supuestos del problema lineal}
+
+En la década de 1820, Joseph Fourier estudió sistemas de desigualdades lineales desde una perspectiva geométrica: cada desigualdad corta el espacio en dos regiones mediante un hiperplano, y la solución simultánea vive en la intersección convexa resultante. La programación lineal formaliza esa intuición para optimizar una función lineal sobre un conjunto definido por desigualdades e igualdades lineales \cite{bertsimas_1997,winston_2003}.
+
+\begin{definicion}[Problema de programación lineal ($\PL$)]
+Dados un vector de costos $c \in \R^n$, matrices $A \in \R^{m \times n}$ y $G \in \R^{p \times n}$, y vectores $b \in \R^m$ y $h \in \R^p$, un \emph{problema de programación lineal} consiste en determinar $x \in \R^n$ que resuelva
+\begin{equation}\label{eq:pl_general}
+  \begin{aligned}
+    \min_{x \in \R^n} \quad & c^\top x \\
+    \text{sujeto a} \quad & A x \leq b, \\
+                          & G x = h, \\
+                          & x \geq 0.
+  \end{aligned}
+\end{equation}
+Un problema de maximización $\max c^\top x$ se transforma de forma equivalente en $\min (-c)^\top x$, y cualquier desigualdad $a^\top x \geq \beta$ se reescribe como $(-a)^\top x \leq -\beta$.
+\end{definicion}
+
+Para que un sistema real admita una representación fiel mediante~\eqref{eq:pl_general}, deben sostenerse cuatro hipótesis estructurales:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item \textbf{Proporcionalidad:} la contribución de cada variable $x_j$ a la función objetivo ($c_j x_j$) y a cada restricción ($a_{ij} x_j$) es estrictamente proporcional a su nivel. No se admiten costos fijos de arranque ni rendimientos crecientes o decrecientes.
+  \item \textbf{Aditividad:} el efecto total de las variables es la suma directa de sus aportes individuales; quedan excluidos términos cruzados como $x_1 x_2$.
+  \item \textbf{Divisibilidad continua:} cada variable $x_j$ puede tomar valores reales fraccionarios dentro de su dominio. Cuando una decisión exige valores enteros o binarios se recurre a la programación entera (Tema 9).
+  \item \textbf{Certidumbre:} los parámetros $c, A, b, G, h$ se asumen conocidos con exactitud antes de decidir.
+\end{enumerate}
+
+\section{Subtema 1.2: Elementos del modelo y geometría de poliedros}
+
+A partir del álgebra lineal (\texttt{MA1036}), recordamos que un hiperplano en $\R^n$ es el conjunto $\{x \in \R^n : a^\top x = \beta\}$ con $a \in \R^n \setminus \{0\}$ y $\beta \in \R$. Un \emph{semiespacio cerrado} es $\{x \in \R^n : a^\top x \leq \beta\}$. En el plano $\R^2$, un hiperplano es una recta y un semiespacio cerrado es una de las dos mitades delimitadas por esa recta (incluida la propia recta).
+
+\begin{definicion}[Conjunto convexo, poliedro y politopo]
+Un subconjunto $C \subseteq \R^n$ es \emph{convexo} si para cualesquiera $x, y \in C$ y todo escalar $\lambda \in [0, 1]$ se cumple $\lambda x + (1 - \lambda) y \in C$. Se denomina \emph{poliedro} a un conjunto expresable como intersección finita de semiespacios cerrados:
+\[
+  P = \{x \in \R^n : A x \leq b\}.
+\]
+Un poliedro no vacío y acotado (es decir, contenido en alguna bola cerrada de radio finito) recibe el nombre de \emph{politopo}.
+\end{definicion}
+
+\begin{proposicion}[Convexidad de poliedros]
+Todo poliedro $P = \{x \in \R^n : A x \leq b\}$ es un conjunto convexo y cerrado.
+\end{proposicion}
+\begin{proof}
+Sean $x, y \in P$ y $\lambda \in [0, 1]$. Entonces $A x \leq b$ y $A y \leq b$. Multiplicando la primera desigualdad por $\lambda \geq 0$ y la segunda por $1 - \lambda \geq 0$ y sumando componente a componente se obtiene
+\[
+  A\bigl(\lambda x + (1 - \lambda) y\bigr) = \lambda A x + (1 - \lambda) A y \leq \lambda b + (1 - \lambda) b = b.
+\]
+Por lo tanto $\lambda x + (1 - \lambda) y \in P$, de modo que $P$ es convexo. Además, cada semiespacio $\{x \in \R^n : a_i^\top x \leq b_i\}$ es cerrado por continuidad de la función lineal $x \mapsto a_i^\top x$, y una intersección finita de conjuntos cerrados es cerrada.
+\end{proof}
+
+\begin{definicion}[Punto extremo (vértice)]
+Sea $P \subseteq \R^n$ un poliedro. Un punto $v \in P$ es un \emph{punto extremo} o \emph{vértice} de $P$ si no puede escribirse como combinación convexa estricta de dos puntos distintos de $P$; esto es, si existen $x, y \in P$ y $\lambda \in (0, 1)$ tales que $v = \lambda x + (1 - \lambda) y$, entonces necesariamente $x = y = v$. Denotaremos por $\ext(P)$ el conjunto de puntos extremos de $P$.
+\end{definicion}
+
+En $\R^2$, todo vértice de un poliedro $P$ corresponde a un punto factible donde se intersecan dos rectas de restricción linealmente independientes (por lo tanto, un sistema lineal de dos ecuaciones con dos incógnitas y determinante distinto de cero).
+
+\begin{teorema}[Optimalidad en puntos extremos sobre politopos]
+\label{thm:fundamental_pl}%
+Sea $P \subseteq \R^2$ un politopo no vacío con conjunto finito de vértices $\ext(P) = \{v^{(1)}, \dots, v^{(k)}\}$, y sea $c \in \R^2$. Entonces el problema $\min_{x \in P} c^\top x$ alcanza su valor óptimo en al menos un punto extremo $v^{(r)} \in \ext(P)$:
+\[
+  \min_{x \in P} c^\top x = \min_{r \in \{1, \dots, k\}} c^\top v^{(r)}.
+\]
+\end{teorema}
+\begin{proof}
+Dado que $P$ es un politopo en $\R^2$, es la envoltura convexa de sus puntos extremos (teorema de Minkowski-Weyl para conjuntos acotados \cite{bertsimas_1997,bazaraa_2009}): todo $x \in P$ admite una representación
+\[
+  x = \sum_{r=1}^{k} \lambda_r v^{(r)}, \qquad \text{con } \lambda_r \geq 0 \text{ y } \sum_{r=1}^{k} \lambda_r = 1.
+\]
+Sea $v^{(r^*)} \in \ext(P)$ un vértice tal que $c^\top v^{(r^*)} = \min_{1 \leq r \leq k} c^\top v^{(r)}$. Por linealidad y no negatividad de $\lambda_r$, para todo $x \in P$ se cumple
+\[
+  c^\top x = \sum_{r=1}^{k} \lambda_r \bigl(c^\top v^{(r)}\bigr)
+  \geq \sum_{r=1}^{k} \lambda_r \bigl(c^\top v^{(r^*)}\bigr)
+  = \left(\sum_{r=1}^{k} \lambda_r\right) c^\top v^{(r^*)}
+  = c^\top v^{(r^*)}.
+\]
+Como $v^{(r^*)} \in P$, se concluye que $v^{(r^*)}$ es un minimizador global de $c^\top x$ sobre $P$.
+\end{proof}
+
+\begin{observacion}
+En el caso general de un poliedro posiblemente no acotado, si el problema posee valor óptimo finito y $P$ contiene al menos un vértice (por ejemplo, cuando $x \geq 0$ forma parte de las restricciones), el teorema sigue garantizando la existencia de un vértice óptimo.
+\end{observacion}
+
+\section{Subtema 1.3: Solución gráfica en dos variables y caso de estudio}
+
+El método gráfico resuelve problemas de programación lineal en $\R^2$ siguiendo cuatro pasos sistemáticos:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item Dibujar las rectas frontera de cada restricción y sombrear la intersección común (región factible $P$).
+  \item Trazar una recta de nivel $c_1 x_1 + c_2 x_2 = z_0$ e identificar el vector de descenso $-c = (-c_1, -c_2)$ para minimización (o ascenso $c$ para maximización).
+  \item Desplazar la recta de nivel de forma paralela en la dirección favorable hasta el último contacto con $P$.
+  \item Resolver algebraicamente el sistema lineal de dos por dos formado por las rectas activas en el vértice candidato y evaluar el objetivo en los vértices para verificar.
+\end{enumerate}
+
+\begin{ejemplo}[Despacho diario de energía renovable]
+Una microrred regional programa su generación diaria combinando energía solar fotovoltaica y energía eólica. Cada megavatio-hora solar cuesta $40$ dólares y cada megavatio-hora eólico cuesta $60$ dólares. Se exige cubrir al menos $100$ megavatios-hora diarios, sostener un respaldo nocturno ponderado donde una unidad solar más tres unidades eólicas sumen al menos $180$, y respetar las capacidades instaladas de $80$ megavatios-hora solares y $70$ megavatios-hora eólicos.
+
+\bloqueNotacion
+  {$j \in \{1, 2\}$, donde $1$ representa generación solar y $2$ representa generación eólica.}
+  {Costos $c = (40, 60)$ dólares por megavatio-hora; demanda mínima $d = 100$ megavatios-hora; respaldo nocturno mínimo $r = 180$ unidades ponderadas; capacidades máximas $u_1 = 80$ y $u_2 = 70$ megavatios-hora.}
+  {$x_1 \geq 0$ y $x_2 \geq 0$, megavatios-hora diarios despachados por fuente solar y eólica (variables continuas).}
+  {$\min_{x_1, x_2} \; z = 40 x_1 + 60 x_2$ \quad (costo diario total en dólares).}
+  {\[
+    \begin{aligned}
+      x_1 + x_2 &\geq 100 && (\text{demanda mínima diaria}),\\
+      x_1 + 3 x_2 &\geq 180 && (\text{respaldo nocturno ponderado}),\\
+      0 \leq x_1 &\leq 80 && (\text{capacidad máxima solar}),\\
+      0 \leq x_2 &\leq 70 && (\text{capacidad máxima eólica}).
+    \end{aligned}
+  \]}
+\end{ejemplo}
+
+Al graficar los cuatro semiplanos (Figura~\ref{fig:despacho}), la intersección es un politopo cuadrangular con cuatro vértices. Otras intersecciones entre pares de rectas, como $(80, 20)$ o $(-30, 70)$, quedan descartadas porque violan alguna restricción.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{figuras/fig_01_poliedro_despacho.pdf}
+\caption{Región factible $P$, vértices extremos y curvas de nivel del problema de despacho renovable. Al descender en la dirección $-c = (-40, -60)$, la recta de nivel abandona el politopo en $(60, 40)$.}
+\label{fig:despacho}
+\end{figure}
+
+La Tabla~\ref{tab:vertices_despacho} evalúa el costo en cada punto extremo. Por el Teorema~\ref{thm:fundamental_pl}, $(x_1^*, x_2^*) = (60, 40)$ es la solución óptima global única con costo mínimo de $z^* = 4\,800$ dólares por día.
+
+\begin{table}[H]
+\centering
+\caption{Evaluación de la función objetivo en todos los vértices factibles del despacho renovable.}
+\label{tab:vertices_despacho}
+{\small
+\begin{tabular}{@{}c c c r@{}}
+\toprule
+\textbf{Vértice} & \textbf{Restricciones activas} & \textbf{Cálculo de costo} & \textbf{$z$ (dólares)} \\
+\midrule
+$(60, 40)$ & Demanda mínima y respaldo nocturno & $40(60) + 60(40)$ & $\mathbf{4\,800}$ \\
+$(80, 100/3)$ & Respaldo nocturno y capacidad solar & $40(80) + 60(100/3)$ & $5\,200$ \\
+$(30, 70)$ & Demanda mínima y capacidad eólica & $40(30) + 60(70)$ & $5\,400$ \\
+$(80, 70)$ & Capacidad solar y capacidad eólica & $40(80) + 60(70)$ & $7\,400$ \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Clasificación geométrica de los cuatro desenlaces posibles}
+
+La Figura~\ref{fig:casos_geom} ilustra los cuatro escenarios que pueden presentarse en cualquier problema de programación lineal en $\R^2$:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item \textbf{Solución óptima única:} la recta de nivel toca el poliedro en un solo vértice.
+  \item \textbf{Óptimos alternativos:} el vector objetivo es paralelo a una arista activa del poliedro, por lo que los dos vértices extremos de dicha arista y todo el segmento que los une comparten el mismo valor óptimo.
+  \item \textbf{Problema no acotado:} la región factible contiene un rayo $x_0 + t d$ ($t \geq 0$) a lo largo del cual la función objetivo mejora indefinidamente ($c^\top d < 0$ al minimizar).
+  \item \textbf{Problema infactible:} las restricciones se contradicen y la intersección de semiplanos es vacía ($P = \varnothing$); no existe solución óptima.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{figuras/fig_01_casos_geometricos.pdf}
+\caption{Clasificación geométrica de los cuatro casos posibles para un problema de programación lineal en el plano.}
+\label{fig:casos_geom}
+\end{figure}
+
+\section{Verificación en Python con \texttt{SciPy} y \texttt{Pyomo}}
+
+El siguiente fragmento traduce el despacho renovable a forma matricial en \texttt{SciPy} (multiplicando por $-1$ las restricciones $\geq$) y a forma declarativa en \texttt{Pyomo} con el motor \texttt{HiGHS} \cite{virtanen_2020,bynum_2021,huangfu_2018}.
+
+\begin{lstlisting}[caption={Resolución cruzada del despacho renovable en \texttt{SciPy} y \texttt{Pyomo}.},float=htb]
+from __future__ import annotations
+import numpy as np
+import pyomo.environ as pyo
+from scipy.optimize import linprog
+
+c = np.array([40.0, 60.0], dtype=float)
+# Multiplicar por -1 convierte desigualdades >= al formato A_ub x <= b_ub
+A_ub = np.array([[-1.0, -1.0], [-1.0, -3.0]], dtype=float)
+b_ub = np.array([-100.0, -180.0], dtype=float)
+cotas = [(0.0, 80.0), (0.0, 70.0)]
+
+res_scipy = linprog(c, A_ub=A_ub, b_ub=b_ub, bounds=cotas, method="highs")
+assert res_scipy.success
+
+modelo = pyo.ConcreteModel()
+modelo.x1 = pyo.Var(bounds=(0.0, 80.0))
+modelo.x2 = pyo.Var(bounds=(0.0, 70.0))
+modelo.obj = pyo.Objective(expr=40.0 * modelo.x1 + 60.0 * modelo.x2, sense=pyo.minimize)
+modelo.demanda = pyo.Constraint(expr=modelo.x1 + modelo.x2 >= 100.0)
+modelo.respaldo = pyo.Constraint(expr=modelo.x1 + 3.0 * modelo.x2 >= 180.0)
+pyo.SolverFactory("appsi_highs").solve(modelo)
+\end{lstlisting}
+
+\begin{comprobacion}[Aplicación al despacho renovable en $(x_1^*, x_2^*) = (60, 40)$]
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Consistencia dimensional:} el objetivo suma $(\text{dólares}/\text{megavatio-hora}) \cdot (\text{megavatios-hora}) = \text{dólares}$; cada restricción conserva sus propias unidades (megavatios-hora en demanda y cotas, unidades ponderadas en respaldo).
+  \item \textbf{Factibilidad y holguras o excedentes:} demanda $(60 + 40) - 100 = 0$ (activa); respaldo $(60 + 3 \cdot 40) - 180 = 0$ (activa); capacidad solar $80 - 60 = 20$ megavatios-hora libres (inactiva); capacidad eólica $70 - 40 = 30$ megavatios-hora libres (inactiva).
+  \item \textbf{Coherencia de precios sombra:} al resolver $y_1 + y_2 = 40$ y $y_1 + 3 y_2 = 60$ se obtienen $y_1 = 30$ dólares por megavatio-hora adicional de demanda y $y_2 = 10$ dólares por unidad adicional de respaldo. Al exigir más demanda o respaldo el costo mínimo aumenta, coherente con signos positivos en minimización con restricciones $\geq$. (En \texttt{SciPy}, al escribir $-x_1 - x_2 \leq -100$, \texttt{ineqlin.marginals} reporta $(-30, -10)$ porque incrementar el lado derecho negativo relaja la restricción y reduce el costo.)
+\end{enumerate}
+\end{comprobacion}
+
+\begin{errorfrecuente}[Trampas típicas del Tema 1]
+\begin{itemize}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Omitir la verificación de factibilidad en intersecciones:} resolver un sistema de dos por dos no basta; debe comprobarse que el punto cumpla todas las demás desigualdades y las cotas de no negatividad.
+  \item \textbf{Confundir región no acotada con problema no acotado:} un poliedro puede ser no acotado hacia arriba y aun así tener un mínimo finito si se minimizan costos positivos.
+  \item \textbf{Confundir infactibilidad con no acotación:} un problema infactible carece de soluciones ($P = \varnothing$); un problema no acotado posee infinitas soluciones factibles con objetivo arbitrariamente bueno.
+  \item \textbf{Cambiar de signo solo a la matriz sin cambiar al vector objetivo o al lado derecho:} al convertir $x_1 + x_2 \geq 100$ en \texttt{SciPy}, ambos lados deben multiplicarse por $-1$.
+\end{itemize}
+\end{errorfrecuente}
+
+\section{Ejercicios graduados de autoestudio}
+
+\textbf{Nivel 1 · Comprensión y rigor}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt]
+  \item \textbf{Convexidad de intersecciones y uniones.} Demuestre que la intersección arbitraria $\bigcap_{\alpha \in I} C_\alpha$ de una familia de conjuntos convexos en $\R^n$ es convexa. A continuación, proponga dos conjuntos convexos en $\R^2$ cuya unión no sea convexa y justifique con un segmento explícito.
+  \item \textbf{Infinitos óptimos alternativos.} Sea $P \subseteq \R^2$ un poliedro y suponga que dos vértices distintos $v^{(1)}, v^{(2)} \in P$ alcanzan el mismo valor óptimo $z^*$ para $\min_{x \in P} c^\top x$. Demuestre que todo punto del segmento que une $v^{(1)}$ con $v^{(2)}$ es también una solución óptima global.
+\end{enumerate}
+
+\textbf{Nivel 2 · Modelación desde enunciado}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Mezcla de fertilizantes líquidos.} Una planta química elabora dos fórmulas de fertilizante: Alfa ($x_1$, toneladas diarias) y Beta ($x_2$, toneladas diarias). La utilidad neta es de $30$ dólares por tonelada de Alfa y $50$ dólares por tonelada de Beta. Cada tonelada de Alfa requiere $2$ unidades de nitrógeno y $3$ unidades de fósforo; cada tonelada de Beta requiere $4$ unidades de nitrógeno y $2$ unidades de fósforo. Se dispone diariamente de $160$ unidades de nitrógeno y $180$ de fósforo, y el mercado absorbe a lo sumo $35$ toneladas diarias de la fórmula Beta. Formule el modelo siguiendo el contrato mínimo de notación, enumere los vértices factibles y encuentre la mezcla óptima.
+  \item \textbf{Dieta básica en dos ingredientes.} Un programa nutricional combina cereal ($x_1$, kilogramos diarios a $3$ dólares por kilogramo) y legumbre ($x_2$, kilogramos diarios a $5$ dólares por kilogramo). Cada kilogramo de cereal aporta $2$ unidades de proteína y $4$ de fibra; cada kilogramo de legumbre aporta $6$ unidades de proteína y $2$ de fibra. Deben cubrirse al menos $18$ unidades de proteína y $20$ de fibra diarias. Formule el modelo y halle la solución óptima de costo mínimo.
+\end{enumerate}
+
+\textbf{Nivel 3 · Cómputo e interpretación económica (verificar en Colab)}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Rango de optimalidad del costo eólico.} En el despacho renovable con $c_1 = 40$ dólares fijo, determine algebraicamente (comparando pendientes de rectas de nivel) el intervalo abierto de $c_2$ para el cual $(60, 40)$ permanece como óptimo único. Después evalúe los casos $c_2 = 90$, $c_2 = 120$ y $c_2 = 150$.
+  \item \textbf{Incremento de demanda mínima.} En el despacho renovable (con $c_1 = 40$ y $c_2 = 60$), suponga que la demanda mínima diaria aumenta de $100$ a $130$ megavatios-hora. Encuentre el nuevo vértice óptimo, el costo diario mínimo y el excedente de la restricción de respaldo nocturno.
+  \item \textbf{Diagnóstico de infactibilidad.} Si la demanda mínima del despacho renovable sube a $160$ megavatios-hora sin ampliar las capacidades máximas ($x_1 \leq 80$, $x_2 \leq 70$), demuestre algebraicamente por qué $P = \varnothing$ e indique qué código de estado reporta \texttt{scipy.optimize.linprog}.
+\end{enumerate}
+
+\newpage
+\section*{Soluciones comentadas}
+\addcontentsline{toc}{section}{Soluciones comentadas}
+
+\begin{enumerate}[leftmargin=18pt,itemsep=6pt]
+  \item \textbf{Convexidad de intersecciones y uniones.} Sea $C = \bigcap_{\alpha \in I} C_\alpha$, y sean $x, y \in C$ y $\lambda \in [0, 1]$. Para cada índice $\alpha \in I$ se tiene $x, y \in C_\alpha$; dado que $C_\alpha$ es convexo, $\lambda x + (1 - \lambda) y \in C_\alpha$. Como esto ocurre para todo $\alpha \in I$, se deduce $\lambda x + (1 - \lambda) y \in C$. Para la unión, considérense $C_1 = \{(x_1, x_2) : x_1 = 0, \, 0 \leq x_2 \leq 1\}$ y $C_2 = \{(x_1, x_2) : x_2 = 0, \, 0 \leq x_1 \leq 1\}$. Ambos segmentos son convexos, pero $(0, 1), (1, 0) \in C_1 \cup C_2$ mientras que su punto medio $(0.5, 0.5) \notin C_1 \cup C_2$.
+
+  \item \textbf{Infinitos óptimos alternativos.} Sea $\lambda \in [0, 1]$ y defínase $x(\lambda) = \lambda v^{(1)} + (1 - \lambda) v^{(2)}$. Puesto que $P$ es convexo y $v^{(1)}, v^{(2)} \in P$, se cumple $x(\lambda) \in P$ (factibilidad). Además, por linealidad del objetivo:
+  \[
+    c^\top x(\lambda) = \lambda c^\top v^{(1)} + (1 - \lambda) c^\top v^{(2)} = \lambda z^* + (1 - \lambda) z^* = z^*.
+  \]
+  Así, todos los puntos del segmento son factibles y alcanzan el mínimo global $z^*$.
+
+  \item \textbf{Mezcla de fertilizantes líquidos.}
+  \bloqueNotacion
+    {$j \in \{1, 2\}$ ($1$: fórmula Alfa, $2$: fórmula Beta).}
+    {Utilidades $(30, 50)$ dólares por tonelada; consumo de nitrógeno $(2, 4)$ y de fósforo $(3, 2)$ unidades por tonelada; disponibilidades $160$ y $180$; límite comercial $u_2 = 35$.}
+    {$x_1 \geq 0$ y $x_2 \geq 0$, toneladas diarias producidas de Alfa y Beta.}
+    {$\max_{x_1, x_2} \; z = 30 x_1 + 50 x_2$ (dólares diarios).}
+    {$2 x_1 + 4 x_2 \leq 160$, $3 x_1 + 2 x_2 \leq 180$, $x_2 \leq 35$, $x_1 \geq 0$, $x_2 \geq 0$.}
+  Los cinco vértices factibles son $(0, 0) \to 0$, $(60, 0) \to 1\,800$, $(50, 15) \to 2\,250$, $(10, 35) \to 2\,050$ y $(0, 35) \to 1\,750$. El óptimo único es $(x_1^*, x_2^*) = (50, 15)$ toneladas diarias con utilidad máxima $z^* = 2\,250$ dólares; tanto nitrógeno como fósforo son restricciones activas y sobran $20$ toneladas de cuota comercial de Beta.
+
+  \item \textbf{Dieta básica en dos ingredientes.}
+  \bloqueNotacion
+    {$j \in \{1, 2\}$ ($1$: cereal, $2$: legumbre).}
+    {Costos $(3, 5)$ dólares por kilogramo; aporte de proteína $(2, 6)$ y de fibra $(4, 2)$ unidades por kilogramo; requerimientos mínimos $18$ y $20$.}
+    {$x_1 \geq 0$ y $x_2 \geq 0$, kilogramos diarios de cereal y legumbre.}
+    {$\min_{x_1, x_2} \; z = 3 x_1 + 5 x_2$ (dólares diarios).}
+    {$2 x_1 + 6 x_2 \geq 18$, $4 x_1 + 2 x_2 \geq 20$, $x_1 \geq 0$, $x_2 \geq 0$.}
+  La región es un poliedro no acotado hacia arriba cuyos tres vértices son $(0, 10) \to 50$, $(9, 0) \to 27$ y la intersección $(4.2, 1.6)$ (de $x_1 + 3x_2 = 9$ y $2x_1 + x_2 = 10$), con costo $3(4.2) + 5(1.6) = 20.6$ dólares. Como ambos costos son positivos, la dirección de mejora $(-3, -5)$ no contiene ningún rayo factible y $(4.2, 1.6)$ es el óptimo único global.
+
+  \item \textbf{Rango de optimalidad del costo eólico.} En el vértice $(60, 40)$ las rectas activas son $x_1 + x_2 = 100$ (pendiente $-1$) y $x_1 + 3x_2 = 180$ (pendiente $-1/3$). La recta de nivel $40 x_1 + c_2 x_2 = z$ tiene pendiente $-40/c_2$. Para $c_2 > 0$, $(60, 40)$ es óptimo único si y solo si la pendiente se ubica estrictamente entre las pendientes de las dos fronteras activas:
+  \[
+    -1 < -\frac{40}{c_2} < -\frac{1}{3}
+    \quad \Longleftrightarrow \quad
+    \frac{1}{3} < \frac{40}{c_2} < 1
+    \quad \Longleftrightarrow \quad
+    40 < c_2 < 120.
+  \]
+  Con $c_2 = 90$ el óptimo sigue siendo $(60, 40)$ y el costo sube a $z^* = 40(60) + 90(40) = 6\,000$ dólares. Con $c_2 = 120$ la recta de nivel coincide con la arista de respaldo nocturno y todos los puntos del segmento entre $(60, 40)$ y $(80, 100/3)$ son óptimos con $z^* = 7\,200$ dólares. Con $c_2 = 150$ el óptimo se desplaza al vértice $(80, 100/3)$ con $z^* = 40(80) + 150(100/3) = 8\,200$ dólares.
+
+  \item \textbf{Incremento de demanda mínima a $130$.} Al intersecar $x_1 + x_2 = 130$ con $x_1 + 3x_2 = 180$ se obtiene $(105, 25)$, pero ese punto viola la capacidad solar $x_1 \leq 80$. Por tanto, la frontera de demanda corta la cota $x_1 = 80$ en $(x_1^*, x_2^*) = (80, 50)$. Se comprueba que $50 \leq 70$ y que el respaldo nocturno alcanza $80 + 3(50) = 230 \geq 180$ (excedente de $50$ unidades ponderadas; restricción ahora inactiva). El costo mínimo es $z^* = 40(80) + 60(50) = 6\,200$ dólares.
+
+  \item \textbf{Diagnóstico de infactibilidad.} De las cotas superiores $x_1 \leq 80$ y $x_2 \leq 70$ se sigue por adición que $x_1 + x_2 \leq 150$ para cualquier par $(x_1, x_2)$ que respete la capacidad instalada. En consecuencia, resulta imposible satisfacer simultáneamente $x_1 + x_2 \geq 160$, de modo que $P = \varnothing$. En \texttt{scipy.optimize.linprog}, la salida indica \texttt{success = False} y \texttt{status = 2} (problema infactible).
+\end{enumerate}
+
+\section*{Lista de verificación de dominio}
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item[$\square$] Identifico las cuatro hipótesis de la programación lineal y reconozco cuándo se violan.
+  \item[$\square$] Puedo demostrar por qué todo poliedro es convexo y por qué un óptimo sobre un politopo se alcanza en un vértice.
+  \item[$\square$] Distingo con precisión solución única, óptimos alternativos, problema no acotado e infactible.
+  \item[$\square$] Ejecuté \texttt{practica\_01\_programacion\_lineal\_y\_solucion\_grafica.ipynb} en Google Colab y aprobé los tres ejercicios con \texttt{assert}.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{../comun/referencias}
+
+\end{document}

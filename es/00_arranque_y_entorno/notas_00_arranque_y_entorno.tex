@@ -1,0 +1,230 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage{../comun/autoestudio}
+
+\configurarEncabezado{Módulo 00 · Arranque y entorno computacional}
+
+\begin{document}
+
+\tituloModulo
+  {Módulo 00 · Guía de arranque y entorno computacional}
+  {¿Qué es optimizar de verdad? Ciclo de modelación y herramientas abiertas}
+  {Unidad de formación MA2001B · Puente con álgebra lineal (MA1036) · Tiempo estimado de autoestudio: 90 minutos}
+
+\begin{cajapodcast}[Recurso audiovisual y práctica en Google Colab]
+  \begin{itemize}[leftmargin=14pt,itemsep=2pt,topsep=2pt]
+    \item \textbf{Episodio complementario:} \enlaceEpisodio{01} (\invitadoEpisodio{01}), de \nombreSeriePodcast, producido por \atribucionPodcast.
+    \item \textbf{Lista completa de la serie:} \url{\urlListaPodcast}.
+    \item \textbf{Cuaderno de práctica autónoma:} abra \texttt{practica\_00\_arranque\_y\_entorno.ipynb} en Google Colab desde el enlace incluido en la portada del módulo para diagnosticar su entorno y resolver los ejercicios con autocomprobación.
+  \end{itemize}
+\end{cajapodcast}
+
+\section{Objetivos de aprendizaje y mapa temático}
+
+Al concluir este módulo de arranque, la persona estudiante será capaz de:
+\begin{enumerate}[leftmargin=18pt,itemsep=2pt]
+  \item Distinguir entre mejorar una decisión por ensayo y error frente a demostrar optimalidad matemática sobre un conjunto factible definido con rigor.
+  \item Escribir cualquier problema determinista siguiendo el contrato mínimo de notación de cinco bloques.
+  \item Ejecutar y contrastar un mismo modelo de programación lineal en \texttt{SciPy} (\texttt{HiGHS}), \texttt{Pyomo} (\texttt{appsi\_\allowbreak highs}) y \texttt{Google OR-Tools} (\texttt{GLOP}), verificando las tres comprobaciones obligatorias.
+  \item Ubicar cómo se conectan los nueve temas oficiales de \texttt{MA2001B} con los conceptos previos de álgebra lineal (\texttt{MA1036}).
+\end{enumerate}
+
+La Tabla~\ref{tab:mapa_temas} resume el recorrido completo de la unidad de formación, junto con la herramienta computacional principal de cada bloque temático.
+
+\begin{table}[H]
+\centering
+\caption{Mapa de los nueve temas oficiales de \texttt{MA2001B} y su vínculo con el álgebra lineal y el software libre.}
+\label{tab:mapa_temas}
+{\small
+\begin{tabularx}{\textwidth}{@{}c >{\raggedright\arraybackslash}p{4.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.0cm}@{}}
+\toprule
+\textbf{Tema} & \textbf{Contenido central} & \textbf{Puente con álgebra lineal (\texttt{MA1036})} & \textbf{Bibliotecas} \\
+\midrule
+1 & Programación lineal y solución gráfica & Semiespacios, combinaciones convexas y geometría en $\R^2$ & \texttt{NumPy}, \texttt{SciPy}, \texttt{Pyomo} \\
+2 & Modelación de problemas lineales & Producto matriz-vector $Ax \leq b$ y operadores indexados & \texttt{SciPy}, \texttt{Pyomo}, \texttt{OR-Tools} \\
+3 & Método simplex & Partición $A = [B \mid N]$, inversión de bases $B^{-1}$ y rango & \texttt{NumPy}, \texttt{SciPy}, \texttt{Pyomo} \\
+4 & Soluciones iniciales e infactibilidad & Existencia de soluciones en sistemas lineales con no negatividad & \texttt{NumPy}, \texttt{SciPy}, \texttt{Pyomo} \\
+5 & Análisis de sensibilidad & Estabilidad de $x_B = B^{-1}b$ ante perturbaciones en $b$ y $c$ & \texttt{SciPy}, \texttt{Pyomo}, \texttt{OR-Tools} \\
+6 & Dualidad y simplex dual & Transpuesta $A^\top$, sistemas duales y ortogonalidad complementaria & \texttt{SciPy}, \texttt{Pyomo} \\
+7 & Transporte y asignación & Estructura de bloques y unimodularidad total & \texttt{SciPy}, \texttt{Pyomo}, \texttt{OR-Tools} \\
+8 & Modelación en redes & Matriz de incidencia nodo-arco y conservación de flujo & \texttt{NetworkX}, \texttt{OR-Tools}, \texttt{Pyomo} \\
+9 & Programación entera & Subespacios discretos, cotas de relajación y cortes lineales & \texttt{SciPy}, \texttt{Pyomo}, \texttt{OR-Tools} \\
+\bottomrule
+\end{tabularx}
+}
+\end{table}
+
+\section{Definición formal de un problema de optimización determinista}
+
+En optimización determinista se supone que todos los parámetros numéricos del sistema son conocidos con exactitud antes de tomar la decisión (no existen variables aleatorias ni distribuciones de probabilidad dentro de la formulación base).
+
+\begin{definicion}[Problema general de optimización determinista]
+Sean $n \in \mathbb{N}$ el número de variables de decisión, $X \subseteq \R^n$ el \emph{conjunto factible} (subconjunto de decisiones que satisfacen todas las restricciones físicas, técnicas, económicas y de dominio) y $f \colon X \to \R$ la \emph{función objetivo}. El problema de minimización asociado consiste en encontrar un vector $x^* \in X$ tal que
+\[
+  f(x^*) \leq f(x) \qquad \text{para todo } x \in X.
+\]
+El problema equivalente de maximización sobre $f$ se reduce al problema de minimización sobre $-f$, pues $\max_{x \in X} f(x) = -\min_{x \in X} \bigl(-f(x)\bigr)$.
+\end{definicion}
+
+En particular, cuando $X$ queda descrito por un número finito de igualdades y desigualdades lineales y $f(x) = c^\top x$ para un vector dado $c \in \R^n$, el problema se denomina \emph{problema de programación lineal} ($\PL$).
+
+\section{Ciclo de cinco etapas, contrato de notación y comprobaciones}
+
+Para pasar de manera ordenada desde un enunciado en lenguaje natural hasta una recomendación defendible, todo módulo de \texttt{MA2001B} adopta tres convenciones técnicas:
+
+\begin{enumerate}[leftmargin=18pt,itemsep=3pt]
+  \item \textbf{Ciclo completo de cinco etapas:} (i) lectura y comprensión del enunciado, (ii) reformulación matemática formal, (iii) fundamento teórico y algorítmico esencial, (iv) resolución reproducible en software libre, y (v) entrega e interpretación en las unidades del problema original.
+  \item \textbf{Contrato mínimo de notación:} toda formulación se redacta en la secuencia fija \emph{conjuntos e índices} $\rightarrow$ \emph{parámetros} $\rightarrow$ \emph{variables de decisión} $\rightarrow$ \emph{función objetivo} $\rightarrow$ \emph{restricciones}.
+  \item \textbf{Tres comprobaciones obligatorias:} ningún resultado numérico del solucionador se acepta sin auditar su coherencia dimensional, su factibilidad y holguras, y la interpretación económica de sus indicadores duales (o de la brecha de integralidad cuando existan variables enteras).
+\end{enumerate}
+
+\begin{comprobacion}[Las tres comprobaciones obligatorias antes de aceptar un óptimo]
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Consistencia dimensional:} cada término sumado en la función objetivo y en cada restricción debe compartir exactamente las mismas unidades físicas o monetarias.
+  \item \textbf{Factibilidad y holguras:} al evaluar $x^*$ en cada restricción, no deben existir violaciones más allá de la tolerancia numérica del solucionador (por ejemplo $10^{-6}$); las restricciones con holgura cero son \emph{activas} y constituyen los cuellos de botella del sistema.
+  \item \textbf{Coherencia económica de signos o brecha:} los precios sombra, costos reducidos y signos duales deben coincidir con la intuición de escasez (relajar un límite activo no puede empeorar el valor óptimo). En modelos enteros mixtos, se reporta además la brecha respecto a la relajación lineal.
+\end{enumerate}
+\end{comprobacion}
+
+\section{Caso inaugural: asignación de cómputo en un laboratorio abierto}
+
+Un laboratorio abierto de ciencia de datos desea contratar horas semanales de cómputo en la nube combinando instancias de procesador estándar y acelerador gráfico. Cada hora de procesador completa $50$ tareas, cuesta $2$ dólares y consume $3$ unidades energéticas; cada hora con acelerador gráfico completa $80$ tareas, cuesta $4$ dólares y consume $2$ unidades energéticas. Se dispone de un presupuesto máximo de $120$ dólares semanales, un límite energético compartido de $100$ unidades semanales y topes de cola de $28$ horas de procesador y $25$ horas de acelerador gráfico.
+
+\begin{ejemplo}[Formulación con el contrato mínimo de notación]
+\bloqueNotacion
+  {$i \in \{1, 2\}$, donde $1$ denota instancias de procesador estándar y $2$ denota instancias con acelerador gráfico.}
+  {Rendimiento $c = (50, 80)$ tareas por hora; costo unitario $a_1 = (2, 4)$ dólares por hora; consumo energético $a_2 = (3, 2)$ unidades por hora; presupuesto máximo $b_1 = 120$ dólares; límite energético $b_2 = 100$ unidades; cotas de cola $u_1 = 28$ horas y $u_2 = 25$ horas.}
+  {$x_1 \geq 0$ y $x_2 \geq 0$, horas semanales contratadas de procesador estándar y de acelerador gráfico, respectivamente (variables continuas).}
+  {$\max_{x_1, x_2} \; z = 50 x_1 + 80 x_2$ \quad (tareas totales completadas por semana).}
+  {\[
+    \begin{aligned}
+      2 x_1 + 4 x_2 &\leq 120 && (\text{presupuesto semanal en dólares}),\\
+      3 x_1 + 2 x_2 &\leq 100 && (\text{límite energético semanal en unidades}),\\
+      0 \leq x_1 &\leq 28 && (\text{capacidad de cola de procesador en horas}),\\
+      0 \leq x_2 &\leq 25 && (\text{capacidad de cola de acelerador en horas}).
+    \end{aligned}
+  \]}
+\end{ejemplo}
+
+Al intersecar las rectas de presupuesto y energía se resuelve el sistema lineal de dos por dos:
+\[
+  \begin{bmatrix} 2 & 4 \\ 3 & 2 \end{bmatrix}
+  \begin{bmatrix} x_1 \\ x_2 \end{bmatrix}
+  =
+  \begin{bmatrix} 120 \\ 100 \end{bmatrix}
+  \quad \Longrightarrow \quad
+  \det \begin{bmatrix} 2 & 4 \\ 3 & 2 \end{bmatrix} = -8 \neq 0, \qquad
+  (x_1^*, x_2^*) = (20, 20), \qquad z^* = 2\,600.
+\]
+Como se aprecia en el cuaderno asociado, los seis vértices del poliedro factible son $(0,0)$, $(28,0)$, $(28,8)$, $(20,20)$, $(10,25)$ y $(0,25)$; evaluando $z$ en cada uno se confirma que $(20,20)$ alcanza el máximo global con $2\,600$ tareas por semana.
+
+\section{Entorno computacional abierto y verificación cruzada}
+
+En \texttt{MA2001B} se emplean exclusivamente herramientas de código abierto ejecutables en Google Colab sin licencias comerciales:
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item \textbf{\texttt{SciPy} (\texttt{scipy.optimize.linprog} y \texttt{milp}):} formulación matricial directa respaldada por el motor \texttt{HiGHS} \cite{virtanen_2020,huangfu_2018}.
+  \item \textbf{\texttt{Pyomo} con \texttt{highspy} (\texttt{appsi\_highs}):} lenguaje algebraico declarativo ideal para modelos con múltiples índices y familias de restricciones \cite{bynum_2021}.
+  \item \textbf{\texttt{Google OR-Tools} (\texttt{pywraplp} con \texttt{GLOP} y solucionadores discretos o de redes):} interfaz de alto desempeño orientada a escala industrial \cite{ortools_2026}.
+  \item \textbf{\texttt{NetworkX}:} estructuras de grafos y algoritmos clásicos para camino más corto, flujo máximo y redes \cite{hagberg_2008}.
+\end{itemize}
+
+El siguiente fragmento muestra cómo traducir el caso inaugural a \texttt{SciPy}. Como \texttt{linprog} siempre minimiza, el vector objetivo de maximización se multiplica por $-1$.
+
+\begin{lstlisting}[caption={Resolución del caso inaugural con \texttt{SciPy} y el motor \texttt{HiGHS}.}]
+from __future__ import annotations
+import numpy as np
+from scipy.optimize import linprog
+
+c_max = np.array([50.0, 80.0], dtype=float)
+A_ub = np.array([[2.0, 4.0], [3.0, 2.0]], dtype=float)
+b_ub = np.array([120.0, 100.0], dtype=float)
+cotas = [(0.0, 28.0), (0.0, 25.0)]
+
+resultado = linprog(-c_max, A_ub=A_ub, b_ub=b_ub, bounds=cotas, method="highs")
+assert resultado.success
+x1_opt, x2_opt = resultado.x
+z_opt = -float(resultado.fun)
+# Resultado esperado: x1_opt = 20.0, x2_opt = 20.0, z_opt = 2600.0
+\end{lstlisting}
+
+\begin{comprobacion}[Aplicación al caso inaugural en $(x_1^*, x_2^*) = (20, 20)$]
+\begin{enumerate}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Unidades:} en el objetivo, $(\text{tareas}/\text{hora}) \cdot \text{horas} = \text{tareas}$; en presupuesto, $(\text{dólares}/\text{hora}) \cdot \text{horas} = \text{dólares}$; en energía, $(\text{unidades}/\text{hora}) \cdot \text{horas} = \text{unidades}$.
+  \item \textbf{Holguras:} presupuesto $120 - (2\cdot 20 + 4\cdot 20) = 0$ dólares (activa); energía $100 - (3\cdot 20 + 2\cdot 20) = 0$ unidades (activa); cola de procesador $28 - 20 = 8$ horas (inactiva); cola de acelerador $25 - 20 = 5$ horas (inactiva).
+  \item \textbf{Signos marginales:} al resolver $2 y_1 + 3 y_2 = 50$ y $4 y_1 + 2 y_2 = 80$, se obtienen $y_1 = 17.5$ tareas por dólar adicional y $y_2 = 5.0$ tareas por unidad energética adicional (ambos no negativos, coherentes con una maximización limitada por techos $\leq$). En contraste, las colas de procesador y acelerador tienen valor marginal cero porque poseen holgura positiva.
+\end{enumerate}
+\end{comprobacion}
+
+\begin{errorfrecuente}[Tropiezos habituales al iniciar con software de optimización]
+\begin{itemize}[leftmargin=16pt,itemsep=2pt,topsep=2pt]
+  \item \textbf{Olvidar el cambio de signo en \texttt{SciPy}:} pasar $c = [50, 80]$ sin signo negativo hace que \texttt{linprog} minimice y devuelva $(0, 0)$ con cero tareas.
+  \item \textbf{Invertir el sentido de las desigualdades:} la matriz \texttt{A\_ub} solo admite restricciones $\leq$; cualquier restricción $\geq$ debe multiplicarse por $-1$ en ambos lados.
+  \item \textbf{Confundir factibilidad con optimalidad:} un vector puede cumplir todas las restricciones (como $(10, 25)$) sin ser óptimo ($z = 2\,500 < 2\,600$).
+\end{itemize}
+\end{errorfrecuente}
+
+\section{Ejercicios diagnósticos de autoestudio}
+
+\textbf{Nivel 1 · Comprensión y rigor}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt]
+  \item \textbf{Verificación de linealidad.} Considere un problema donde se decide cuántas horas $x_1$ dedicar a teoría y $x_2$ a programación, con rendimiento estimado $f(x_1, x_2) = 10\sqrt{x_1} + 8 x_2 - 0.5 x_1 x_2$. Identifique qué propiedades de linealidad se violan y justifique por qué el problema no pertenece a la programación lineal.
+  \item \textbf{Conversión matricial.} Un modelo de minimización incluye la restricción $2 x_1 + 5 x_2 \geq 40$ y la restricción de igualdad $x_1 - x_2 = 3$, con $x_1 \geq 0$ y $x_2 \geq 0$. Escriba exactamente los argumentos \texttt{A\_ub}, \texttt{b\_ub}, \texttt{A\_eq}, \texttt{b\_eq} y \texttt{bounds} requeridos por \texttt{scipy.optimize.linprog}.
+\end{enumerate}
+
+\textbf{Nivel 2 · Modelación desde enunciado}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Asignación de servidores de almacenamiento.} Una biblioteca digital contrata diariamente terabytes en dos niveles de almacenamiento: rápido ($x_1$) y de archivo frío ($x_2$). Cada terabyte rápido permite atender $45$ consultas por segundo, ocupa $3$ unidades de presupuesto y $1$ unidad de ancho de banda; cada terabyte frío atiende $30$ consultas por segundo, ocupa $1$ unidad de presupuesto y $2$ unidades de ancho de banda. El presupuesto diario máximo es de $90$ unidades, el ancho de banda máximo es de $80$ unidades y los topes técnicos son $25$ terabytes rápidos y $35$ fríos. Formule el modelo completo siguiendo el contrato mínimo de notación.
+\end{enumerate}
+
+\textbf{Nivel 3 · Cómputo e interpretación (verificar en Colab)}
+\begin{enumerate}[leftmargin=18pt,itemsep=4pt,resume]
+  \item \textbf{Sensibilidad básica en el laboratorio.} Retome el caso inaugural (presupuesto de $120$ dólares y energía de $100$ unidades):
+  \begin{enumerate}[label=(\alph*),itemsep=2pt]
+    \item Si el presupuesto semanal aumenta de $120$ a $140$ dólares, ¿cuál es la nueva solución óptima $(x_1^*, x_2^*)$, cuántas tareas adicionales se completan y qué restricción pasa a volverse activa?
+    \item Regresando al presupuesto original de $120$ dólares, si un experimento exige al menos $22$ horas semanales de acelerador gráfico ($x_2 \geq 22$), ¿cuál es la nueva asignación óptima y cuál es la pérdida en tareas completadas?
+  \end{enumerate}
+\end{enumerate}
+
+\newpage
+\section*{Soluciones comentadas}
+\addcontentsline{toc}{section}{Soluciones comentadas}
+
+\begin{enumerate}[leftmargin=18pt,itemsep=6pt]
+  \item \textbf{Verificación de linealidad.} El término $10\sqrt{x_1}$ viola la \emph{proporcionalidad} (duplicar $x_1$ multiplica su aporte por $\sqrt{2}$ y no por $2$). El término cruzado $-0.5 x_1 x_2$ viola la \emph{aditividad} (el aporte marginal de $x_1$ depende del valor de $x_2$). Por ambas razones la función objetivo no puede escribirse como $c^\top x$, así que se trata de un problema no lineal.
+
+  \item \textbf{Conversión matricial en \texttt{SciPy}.} Multiplicando la desigualdad $\geq$ por $-1$ se obtiene $-2 x_1 - 5 x_2 \leq -40$. Los argumentos son:
+  \[
+    A_{\mathrm{ub}} = \begin{bmatrix} -2 & -5 \end{bmatrix}, \quad
+    b_{\mathrm{ub}} = \begin{bmatrix} -40 \end{bmatrix}, \quad
+    A_{\mathrm{eq}} = \begin{bmatrix} 1 & -1 \end{bmatrix}, \quad
+    b_{\mathrm{eq}} = \begin{bmatrix} 3 \end{bmatrix}, \quad
+    \texttt{bounds} = [(0, \texttt{None}), (0, \texttt{None})].
+  \]
+
+  \item \textbf{Asignación de servidores de almacenamiento.}
+  \bloqueNotacion
+    {$j \in \{1, 2\}$ ($1$: almacenamiento rápido, $2$: archivo frío).}
+    {Atención $c = (45, 30)$ consultas por segundo por terabyte; consumo presupuestal $(3, 1)$; consumo de ancho de banda $(1, 2)$; límites $b_1 = 90$ y $b_2 = 80$; cotas superiores $u_1 = 25$ y $u_2 = 35$.}
+    {$x_1 \geq 0$ y $x_2 \geq 0$, terabytes diarios contratados en cada nivel.}
+    {$\max_{x_1, x_2} \; z = 45 x_1 + 30 x_2$ (consultas por segundo).}
+    {$3 x_1 + x_2 \leq 90$, $x_1 + 2 x_2 \leq 80$, $0 \leq x_1 \leq 25$, $0 \leq x_2 \leq 35$.}
+  Al resolver el sistema de las dos restricciones principales se obtiene $(x_1^*, x_2^*) = (20, 30)$, que satisface las cotas de capacidad, con $z^* = 45(20) + 30(30) = 1\,800$ consultas por segundo. Los valores marginales de presupuesto y ancho de banda resuelven $3 y_1 + y_2 = 45$ y $y_1 + 2 y_2 = 30$, entregando $y_1 = 12$ y $y_2 = 9$ (ambos positivos, confirmando optimalidad).
+
+  \item \textbf{Sensibilidad básica en el laboratorio.}
+  \begin{enumerate}[label=(\alph*),itemsep=2pt]
+    \item Con presupuesto de $140$ dólares, el punto $(20, 20)$ ya no agota el presupuesto. Al intentar aumentar $x_2$ siguiendo la frontera energética $3 x_1 + 2 x_2 = 100$ (ya que $x_2$ aporta más por unidad energética: $80/2 = 40$ frente a $50/3 \approx 16.67$), se choca primero con la cota $x_2 = 25$. Sustituyendo en energía: $3 x_1 + 50 = 100 \Rightarrow x_1^* = 50/3 \approx 16.6667$ horas y $x_2^* = 25$ horas. El nuevo óptimo es $z^* = 50(50/3) + 80(25) = 8\,500/3 \approx 2\,833.3333$ tareas ($233.3333$ tareas adicionales). El presupuesto consumido es $2(50/3) + 4(25) = 400/3 \approx 133.3333$ dólares, dejando $20/3 \approx 6.6667$ dólares sin utilizar: el presupuesto deja de ser activo y la \emph{cola de acelerador gráfico} ($x_2 \leq 25$) pasa a limitar el sistema junto con la energía.
+    \item Con presupuesto de $120$ dólares y cota inferior $x_2 \geq 22$, las horas máximas de procesador permitidas por el presupuesto son $2 x_1 \leq 120 - 4(22) = 32 \Rightarrow x_1 \leq 16$. Como $(16, 22)$ consume $3(16) + 2(22) = 92 \leq 100$ unidades de energía, el punto $(x_1^*, x_2^*) = (16, 22)$ es óptimo con $z^* = 50(16) + 80(22) = 2\,560$ tareas. La pérdida respecto al óptimo irrestricto ($2\,600$) es de $40$ tareas semanales.
+  \end{enumerate}
+\end{enumerate}
+
+\section*{Lista de verificación de dominio}
+\begin{itemize}[leftmargin=16pt,itemsep=2pt]
+  \item[$\square$] Puedo enunciar las cinco secciones del contrato mínimo de notación en orden exacto.
+  \item[$\square$] Puedo explicar por qué el signo negativo en \texttt{linprog} no altera los vértices sino el sentido de optimización.
+  \item[$\square$] Ejecuté \texttt{practica\_00\_arranque\_y\_entorno.ipynb} en Google Colab y aprobé los tres ejercicios con \texttt{assert}.
+  \item[$\square$] Comprendo la diferencia entre una restricción activa (holgura cero) y una inactiva (holgura positiva).
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{../comun/referencias}
+
+\end{document}
