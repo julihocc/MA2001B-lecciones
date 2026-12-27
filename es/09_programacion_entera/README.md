@@ -6,9 +6,9 @@ Material de autoestudio correspondiente al **Tema 9** del programa oficial de **
 
 - **Notas de autoestudio (PDF):** [notas_09_programacion_entera.pdf](notas_09_programacion_entera.pdf)
 - **Práctica autónoma en Google Colab:** [![Abrir en Google Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/julihocc/MA2001B-lecciones/blob/main/es/09_programacion_entera/practica_09_programacion_entera.ipynb)
-- **Episodios asociados de NonLinear Academy (lista oficial):**
-  - [Episodio 14: Programación entera: variables binarias, restricciones lógicas y planos cortantes](https://www.youtube.com/playlist?list=PLIX0bHhrJ1RY) (invitado histórico: Egon Balas)
-  - [Episodio 15: Ramificación y acotamiento: cómo exploran los solucionadores el árbol discreto](https://www.youtube.com/playlist?list=PLIX0bHhrJ1RY) (invitada histórica: Ailsa Land)
+- **Episodios asociados de NonLinear Academy:**
+  - [Episodio 14: Programación entera: variables binarias, restricciones lógicas y planos cortantes](https://youtu.be/wfdgb5uECls) (invitado histórico: Egon Balas)
+  - [Episodio 15: Ramificación y acotamiento: cómo exploran los solucionadores el árbol discreto](https://youtu.be/fplT9WKJ9SE) (invitada histórica: Ailsa Land)
   - Licencia: Creative Commons - Atribución 4.0 Internacional
 
 ## Contenido

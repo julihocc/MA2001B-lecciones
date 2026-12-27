@@ -4,8 +4,9 @@ Repositorio público de materiales de clase y cuadernos reproducibles para Googl
 
 ## Estructura bilingüe
 
-- `es/`: tronco en español para los grupos `MA2001B.601` y `MA2001B.602`.
-- `en/`: espejo en inglés para el grupo `MA2001B.603`.
+- [es/README.md](es/README.md): tronco en español para los grupos `MA2001B.601` y `MA2001B.602` (módulos `00` a `10` disponibles).
+- [es/guia_sincronizacion_bloque_id/README.md](es/guia_sincronizacion_bloque_id/README.md): guía semanal de sincronización para el bloque de investigación y desarrollo.
+- [en/README.md](en/README.md): espejo en inglés para el grupo `MA2001B.603` (planeado).
 
 ## Entorno computacional estándar
 

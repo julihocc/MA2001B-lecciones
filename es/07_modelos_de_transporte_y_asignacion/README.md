@@ -6,9 +6,9 @@ Material de autoestudio correspondiente al **Tema 7** del programa oficial de **
 
 - **Notas de autoestudio (PDF):** [notas_07_modelos_de_transporte_y_asignacion.pdf](notas_07_modelos_de_transporte_y_asignacion.pdf)
 - **Práctica autónoma en Google Colab:** [![Abrir en Google Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/julihocc/MA2001B-lecciones/blob/main/es/07_modelos_de_transporte_y_asignacion/practica_07_modelos_de_transporte_y_asignacion.ipynb)
-- **Episodios asociados de NonLinear Academy (lista oficial):**
-  - [Episodio 10: El problema de transporte: esquina noroeste, Vogel y simplex de transporte](https://www.youtube.com/playlist?list=PLIX0bHhrJ1RY) (invitado histórico: Frank Lauren Hitchcock)
-  - [Episodio 11: El problema de asignación, el método húngaro y la unimodularidad total](https://www.youtube.com/playlist?list=PLIX0bHhrJ1RY) (invitado histórico: Harold Kuhn)
+- **Episodios asociados de NonLinear Academy:**
+  - [Episodio 10: El problema de transporte: esquina noroeste, Vogel y simplex de transporte](https://youtu.be/0xeRmq6vbtI) (invitado histórico: Frank Lauren Hitchcock)
+  - [Episodio 11: El problema de asignación, el método húngaro y la unimodularidad total](https://youtu.be/Od0fT0SAG-8) (invitado histórico: Harold Kuhn)
   - Licencia: Creative Commons - Atribución 4.0 Internacional
 
 ## Contenido

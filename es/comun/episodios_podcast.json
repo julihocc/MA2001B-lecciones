@@ -92,8 +92,8 @@
       "titulo": "El problema de transporte: esquina noroeste, Vogel y simplex de transporte",
       "invitado": "Frank Lauren Hitchcock",
       "tema_ma2001b": "Tema 7, parte 1 (7.1 a 7.5)",
-      "url_youtube": "https://www.youtube.com/playlist?list=PLIX0bHhrJ1RY",
-      "publicado_individual": false
+      "url_youtube": "https://youtu.be/0xeRmq6vbtI",
+      "publicado_individual": true
     },
     "11": {
       "numero": 11,
@@ -101,8 +101,8 @@
       "titulo": "El problema de asignación, el método húngaro y la unimodularidad total",
       "invitado": "Harold Kuhn",
       "tema_ma2001b": "Tema 7, parte 2 (7.6 y 7.7)",
-      "url_youtube": "https://www.youtube.com/playlist?list=PLIX0bHhrJ1RY",
-      "publicado_individual": false
+      "url_youtube": "https://youtu.be/Od0fT0SAG-8",
+      "publicado_individual": true
     },
     "12": {
       "numero": 12,
@@ -110,8 +110,8 @@
       "titulo": "Redes y camino más corto: del grafo al algoritmo",
       "invitado": "Edsger Dijkstra",
       "tema_ma2001b": "Tema 8, parte 1 (8.1 y 8.2)",
-      "url_youtube": "https://www.youtube.com/playlist?list=PLIX0bHhrJ1RY",
-      "publicado_individual": false
+      "url_youtube": "https://youtu.be/xms_60e8L7I",
+      "publicado_individual": true
     },
     "13": {
       "numero": 13,
@@ -119,8 +119,8 @@
       "titulo": "Flujo máximo, flujo de costo mínimo y método simplex para redes",
       "invitado": "Lester Ford y Delbert Fulkerson",
       "tema_ma2001b": "Tema 8, parte 2 (8.3 a 8.5)",
-      "url_youtube": "https://www.youtube.com/playlist?list=PLIX0bHhrJ1RY",
-      "publicado_individual": false
+      "url_youtube": "https://youtu.be/mD3ZnvGWQN4",
+      "publicado_individual": true
     },
     "14": {
       "numero": 14,
@@ -128,8 +128,8 @@
       "titulo": "Programación entera: variables binarias, restricciones lógicas y planos cortantes",
       "invitado": "Egon Balas",
       "tema_ma2001b": "Tema 9, parte 1 (9.1 y 9.2)",
-      "url_youtube": "https://www.youtube.com/playlist?list=PLIX0bHhrJ1RY",
-      "publicado_individual": false
+      "url_youtube": "https://youtu.be/wfdgb5uECls",
+      "publicado_individual": true
     },
     "15": {
       "numero": 15,
@@ -137,8 +137,8 @@
       "titulo": "Ramificación y acotamiento: cómo exploran los solucionadores el árbol discreto",
       "invitado": "Ailsa Land",
       "tema_ma2001b": "Tema 9, parte 2 (9.3)",
-      "url_youtube": "https://www.youtube.com/playlist?list=PLIX0bHhrJ1RY",
-      "publicado_individual": false
+      "url_youtube": "https://youtu.be/fplT9WKJ9SE",
+      "publicado_individual": true
     },
     "16": {
       "numero": 16,
@@ -146,8 +146,8 @@
       "titulo": "Del problema abierto al modelo correcto: cómo elegir entre lineal, redes y entera",
       "invitado": "Elenco fijo (cierre integrador)",
       "tema_ma2001b": "Integración transversal",
-      "url_youtube": "https://www.youtube.com/playlist?list=PLIX0bHhrJ1RY",
-      "publicado_individual": false
+      "url_youtube": "https://youtu.be/SRScuYLNxsg",
+      "publicado_individual": true
     }
   }
 }
